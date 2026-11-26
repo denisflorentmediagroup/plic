@@ -560,13 +560,26 @@ final class TimelineViewModel: TimelineViewModelProtocol {
 
     }
 
+    /// The name the room sees for a staged file. Staged copies are named
+    /// `<UUID>-<original name>` so they cannot collide in the temporary
+    /// folder; the prefix is the sender's bookkeeping, not the file's name.
+    nonisolated static func sentFilename(for url: URL) -> String {
+        let name = url.lastPathComponent
+        let prefixLength = 36
+        guard name.count > prefixLength + 1,
+              UUID(uuidString: String(name.prefix(prefixLength))) != nil,
+              name.dropFirst(prefixLength).first == "-"
+        else { return name }
+        return String(name.dropFirst(prefixLength + 1))
+    }
+
     // swiftlint:disable:next function_body_length
     func sendAttachment(url: URL, caption: String? = nil, inReplyTo: String? = nil) async {
         // The staged copy is a plaintext file: gone whichever way this ends.
         defer { try? FileManager.default.removeItem(at: url) }
         guard let sdkTimeline else { return }
 
-        let filename = url.lastPathComponent
+        let filename = Self.sentFilename(for: url)
         let utType = UTType(filenameExtension: url.pathExtension) ?? .data
         let mime = utType.preferredMIMEType
 
@@ -589,6 +602,16 @@ final class TimelineViewModel: TimelineViewModelProtocol {
                         detail: error.localizedDescription, roomId: roomId
                     )
                     errorReporter.report(.fileCopyFailed(filename: filename, reason: error.localizedDescription))
+                    return
+                }
+                guard let data = imageDataRemovingLocation(data) else {
+                    let reason = "Its location could not be removed, so it was not sent."
+                    activityLog?.log(
+                        category: .timeline, severity: .error, source: "TimelineViewModel",
+                        summary: "Refused to send \(filename) with its location in \(roomLabel)",
+                        detail: reason, roomId: roomId
+                    )
+                    errorReporter.report(.attachmentSendFailed(filename: filename, reason: reason))
                     return
                 }
                 let fileSize = UInt64(data.count)
