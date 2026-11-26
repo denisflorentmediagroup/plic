@@ -71,8 +71,14 @@ enum MessageTextScale {
     }
 
     /// The base message/compose font point size at the current scale.
+    /// The Mac reads at the system font size; iOS reads at the body text
+    /// style, which is larger and follows the reader's Dynamic Type setting.
     nonisolated static var baseFontSize: CGFloat {
+        #if os(macOS)
         NSFont.systemFontSize * scale
+        #else
+        UIFont.preferredFont(forTextStyle: .body).pointSize * scale
+        #endif
     }
 
     /// The base message/compose font at the current scale.

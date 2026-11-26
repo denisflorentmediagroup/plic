@@ -45,6 +45,9 @@ struct MainView: View {
         NavigationSplitView {
             RoomListView(selectedRoomId: $selectedRoomId, selectedSpaceId: $selectedSpaceId)
                 .navigationTitle(spaceTitle)
+                // The iPad sidebar would set it inline, where the toolbar
+                // buttons leave it no room; large, as on iPhone, it has a line.
+                .navigationBarTitleDisplayMode(.large)
                 .toolbar { listToolbar }
         } detail: {
             NavigationStack {
