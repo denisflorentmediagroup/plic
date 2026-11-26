@@ -108,6 +108,10 @@ struct TimelineLazyVStackView: View {
 
     @State private var swipeState = TimelineSwipeState()
     @State private var swipeHandler = SwipeScrollHandler()
+    #if os(iOS)
+    /// Whether a touch swipe has gone far enough to reply on release.
+    @State private var touchSwipeArmed = false
+    #endif
     @State private var isUserScrolling = false
     @State private var previousLastRowID: String?
     @State private var initialLoadComplete = false
@@ -163,6 +167,9 @@ struct TimelineLazyVStackView: View {
                             visibleRowIDs.remove(row.id)
                         }
                     }
+                    #if os(iOS)
+                    .gesture(touchSwipeGesture(for: row))
+                    #endif
                     .onContinuousHover { phase in
                         switch phase {
                         case .active: swipeHandler.hoveredRowID = row.id
@@ -240,6 +247,9 @@ struct TimelineLazyVStackView: View {
             }
         }
         .scrollPosition($scrollPosition, anchor: .bottom)
+        #if os(iOS)
+        .sensoryFeedback(.impact(weight: .light), trigger: touchSwipeArmed) { _, armed in armed }
+        #endif
         .onScrollPhaseChange { _, newPhase in
             isUserScrolling = newPhase == .interacting || newPhase == .decelerating
             if newPhase == .idle {
@@ -307,6 +317,25 @@ struct TimelineLazyVStackView: View {
     private func dismissSwipeActionBar() {
         TimelineSwipeController.dismissActionBar(swipeState)
     }
+
+    #if os(iOS)
+    /// Dragging a message to the right replies to it on release, as in
+    /// Messages.
+    private func touchSwipeGesture(for row: MessageRow) -> RightSwipeGesture {
+        RightSwipeGesture { width in
+            guard !row.message.isSystemEvent else { return }
+            swipeState.swipingMessageId = row.id
+            swipeState.offset = TimelineSwipeController.clampedOffset(width)
+            touchSwipeArmed = swipeState.offset >= TimelineSwipeController.lockThreshold
+        } onEnded: {
+            guard swipeState.swipingMessageId == row.id else { return }
+            let replies = touchSwipeArmed
+            touchSwipeArmed = false
+            dismissSwipeActionBar()
+            if replies { actions.reply(row.message) }
+        }
+    }
+    #endif
 }
 
 // MARK: - Scroll Metrics
