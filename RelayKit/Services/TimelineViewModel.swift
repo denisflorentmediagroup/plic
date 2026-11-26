@@ -560,6 +560,19 @@ final class TimelineViewModel: TimelineViewModelProtocol {
 
     }
 
+    /// The image's size as it is shown: a camera stores a portrait photo as
+    /// landscape pixels with an orientation that turns it a quarter, and
+    /// readers lay the image out from the size the event announces.
+    nonisolated static func displayedSize(of source: CGImageSource) -> (width: Int, height: Int)? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { return nil }
+        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        // Orientations 5 to 8 include a quarter turn.
+        return (5 ... 8).contains(orientation) ? (height, width) : (width, height)
+    }
+
     // swiftlint:disable:next function_body_length
     func sendAttachment(url: URL, caption: String? = nil, inReplyTo: String? = nil) async {
         // The staged copy is a plaintext file: gone whichever way this ends.
@@ -607,9 +620,17 @@ final class TimelineViewModel: TimelineViewModelProtocol {
                     return
                 }
                 let fileSize = UInt64(data.count)
-                let width = UInt64(cgImage.width)
-                let height = UInt64(cgImage.height)
-                let hash = blurHash(from: cgImage) ?? "000000"
+                let size = Self.displayedSize(of: imageSource) ?? (cgImage.width, cgImage.height)
+                let width = UInt64(size.width)
+                let height = UInt64(size.height)
+                // The placeholder is drawn upright too, and from a small
+                // decode rather than the full image.
+                let preview = CGImageSourceCreateThumbnailAtIndex(imageSource, 0, [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 64,
+                ] as CFDictionary) ?? cgImage
+                let hash = blurHash(from: preview) ?? "000000"
 
                 let params = UploadParameters(
                     source: .data(bytes: data, filename: filename),

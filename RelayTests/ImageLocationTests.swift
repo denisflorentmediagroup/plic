@@ -21,8 +21,8 @@ import UniformTypeIdentifiers
 /// Pins that an image leaves for the server without the place it was taken.
 struct ImageLocationTests {
 
-    /// A small JPEG, with a GPS block when `latitude` is given.
-    private func jpeg(latitude: Double? = nil) throws -> Data {
+    /// A small JPEG of 40 × 30 pixels, with a GPS block when `latitude` is given.
+    private func jpeg(latitude: Double? = nil, orientation: Int = 6) throws -> Data {
         let context = try #require(CGContext(
             data: nil, width: 40, height: 30, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
@@ -33,7 +33,7 @@ struct ImageLocationTests {
 
         let output = NSMutableData()
         let destination = try #require(CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil))
-        var properties: [CFString: Any] = [kCGImagePropertyOrientation: 6]
+        var properties: [CFString: Any] = [kCGImagePropertyOrientation: orientation]
         if let latitude {
             properties[kCGImagePropertyGPSDictionary] = [
                 kCGImagePropertyGPSLatitude: latitude, kCGImagePropertyGPSLatitudeRef: "N",
@@ -65,6 +65,13 @@ struct ImageLocationTests {
     @Test func imageWithoutLocationIsUntouched() throws {
         let original = try jpeg()
         #expect(imageDataRemovingLocation(original) == original)
+    }
+
+    @Test func portraitPhotoIsAnnouncedUpright() throws {
+        // Orientation 6 turns the stored 40 × 30 pixels a quarter.
+        let source = try #require(CGImageSourceCreateWithData(try jpeg(orientation: 6) as CFData, nil))
+        let size = try #require(TimelineViewModel.displayedSize(of: source))
+        #expect(size.width == 30 && size.height == 40)
     }
 
     @Test func unreadableDataIsRefused() {
