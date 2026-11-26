@@ -269,7 +269,7 @@ final class ComposeViewModel {
             }
 
             let dest = tempDir.appending(
-                path: UUID().uuidString + "-" + url.lastPathComponent
+                path: UUID().uuidString + "-" + url.stagedFileOriginalName
             )
             do {
                 try FileManager.default.copyItem(at: url, to: dest)
@@ -285,7 +285,7 @@ final class ComposeViewModel {
 
             let thumbnail = generateThumbnail(for: dest)
             let staged = StagedAttachment(
-                url: dest, filename: url.lastPathComponent, thumbnail: thumbnail
+                url: dest, filename: url.stagedFileOriginalName, thumbnail: thumbnail
             )
             attachments.append(staged)
         }

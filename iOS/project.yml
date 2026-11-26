@@ -85,6 +85,7 @@ targets:
           - ".DS_Store"
     dependencies:
       - target: RelayKit
+      - target: PlicShare
       # The binary frameworks RelayKit links (WebRTC, the Rust bindings) are
       # embedded by the app, as in the Mac project.
       - package: LiveKit
@@ -139,3 +140,42 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
         INFOPLIST_KEY_CFBundleDisplayName: $(APP_DISPLAY_NAME)
+  PlicShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PlicShare
+      # The Mac extension's picker and hand-over, shared; only its window
+      # controller is the Mac's own.
+      - path: ../RelayShareExtension
+        excludes:
+          - "ShareViewController.swift"
+          - "Info.plist"
+          - "RelayShareExtension.entitlements"
+      - path: ../Relay/Utilities/StableNameColor.swift
+    entitlements:
+      path: PlicShare/PlicShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.7SM2WF75M4.im.plic
+    info:
+      path: PlicShare/Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        ITSAppUsesNonExemptEncryption: false
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsImageWithMaxCount: 10
+              NSExtensionActivationSupportsMovieWithMaxCount: 5
+              NSExtensionActivationSupportsFileWithMaxCount: 10
+    settings:
+      base:
+        PRODUCT_NAME: PlicShare
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).ShareExtension
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES

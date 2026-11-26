@@ -112,6 +112,27 @@ public enum PendingShareStore: Sendable {
         }
     }
 
+    /// The share the extension handed over last, if it is still waiting.
+    ///
+    /// The extension names it in a signal file; reading it consumes the
+    /// signal, so each share is taken once. The caller stages the files,
+    /// which copies them out, then calls ``remove(id:)``.
+    public static func takeLatestShare() -> PendingShare? {
+        guard let container = AppGroup.containerURL else { return nil }
+        let signalURL = container.appending(path: "latest-share-id.txt")
+        guard let idString = try? String(contentsOf: signalURL, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+            let shareId = UUID(uuidString: idString)
+        else { return nil }
+        try? FileManager.default.removeItem(at: signalURL)
+
+        guard let share = loadAll().first(where: { $0.id == shareId }) else {
+            logger.warning("Pending share not found: \(idString)")
+            return nil
+        }
+        return share
+    }
+
     /// Returns the full file URL for a pending share's file within the container.
     public static func fileURL(for filename: String) -> URL? {
         pendingSharesDirectoryURL?.appending(path: filename)

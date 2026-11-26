@@ -12,25 +12,47 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(macOS)
 import AppKit
+private typealias ShareImage = NSImage
+#else
+import UIKit
+private typealias ShareImage = UIImage
+#endif
 import SwiftUI
+
+private extension Image {
+    init(shareImage: ShareImage) {
+        #if os(macOS)
+        self.init(nsImage: shareImage)
+        #else
+        self.init(uiImage: shareImage)
+        #endif
+    }
+}
 
 /// The main UI for the Relay share extension.
 ///
-/// A typical macOS share sheet layout (i.e. AirDrop): a header bar showing the app
-/// identity and a thumbnail, a grid of room avatars in the center, and a
-/// bottom action bar with Cancel.
+/// On the Mac, a typical share sheet layout (i.e. AirDrop): a header bar showing
+/// the app identity and a thumbnail, a grid of room avatars in the center, and a
+/// bottom action bar with Cancel. On iOS the same grid sits under a navigation
+/// bar, and picking a room ends on a confirmation: an extension cannot open its
+/// app there, so the items wait in Plic until it is next opened.
 struct ShareView: View {
     let rooms: [ShareableRoom]
     let attachmentCount: Int
-    let onSend: (String) async -> Void
+    /// Hands the items over for the room; `false` when that failed.
+    let onSend: (String) async -> Bool
     let onCancel: () -> Void
+    /// Closes the extension once the confirmation has been read (iOS).
+    var onDone: () -> Void = {}
 
     var thumbnailProvider: NSItemProvider?
 
     @State private var searchText = ""
     @State private var isSending = false
-    @State private var thumbnail: NSImage?
+    @State private var handedOverTo: ShareableRoom?
+    @State private var thumbnail: ShareImage?
 
     private let columns = [GridItem](
         repeating: GridItem(.flexible(), spacing: 12),
@@ -38,6 +60,38 @@ struct ShareView: View {
     )
 
     var body: some View {
+        #if os(macOS)
+        picker
+            .frame(width: 360, height: 460)
+            .task { await loadThumbnail() }
+        #else
+        NavigationStack {
+            Group {
+                if let handedOverTo {
+                    HandedOverView(roomName: handedOverTo.name, itemCount: attachmentCount)
+                } else {
+                    picker
+                }
+            }
+            .navigationTitle("Plic")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if handedOverTo == nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel", action: onCancel)
+                    }
+                } else {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done", action: onDone)
+                    }
+                }
+            }
+        }
+        .task { await loadThumbnail() }
+        #endif
+    }
+
+    private var picker: some View {
         VStack(spacing: 0) {
             header
                 .padding(.horizontal)
@@ -58,7 +112,13 @@ struct ShareView: View {
                             RoomGridItem(room: room, isSending: isSending) {
                                 guard !isSending else { return }
                                 isSending = true
-                                Task { await onSend(room.id) }
+                                Task {
+                                    if await onSend(room.id) {
+                                        handedOverTo = room
+                                    } else {
+                                        isSending = false
+                                    }
+                                }
                             }
                         }
                     }
@@ -66,6 +126,7 @@ struct ShareView: View {
                 }
             }
 
+            #if os(macOS)
             Divider()
 
             HStack {
@@ -75,23 +136,26 @@ struct ShareView: View {
             }
             .padding(.horizontal)
             .padding(.top, 10)
+            #endif
         }
-        .frame(width: 360, height: 460)
-        .task { await loadThumbnail() }
     }
 
     // MARK: - Header
 
     private var header: some View {
         HStack(spacing: 12) {
+            #if os(macOS)
             Image(nsImage: NSApplication.shared.applicationIconImage)
                 .resizable()
                 .frame(width: 40, height: 40)
                 .clipShape(.rect(cornerRadius: 8))
+            #endif
 
             VStack(alignment: .leading, spacing: 2) {
+                #if os(macOS)
                 Text("Plic")
                     .font(.headline)
+                #endif
                 Text(attachmentCount == 1 ? "1 item" : "\(attachmentCount) items")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -100,7 +164,7 @@ struct ShareView: View {
             Spacer()
 
             if let thumbnail {
-                Image(nsImage: thumbnail)
+                Image(shareImage: thumbnail)
                     .resizable()
                     .scaledToFill()
                     .frame(width: 44, height: 44)
@@ -114,24 +178,33 @@ struct ShareView: View {
     private func loadThumbnail() async {
         guard let provider = thumbnailProvider else { return }
 
-        if let item = try? await provider.loadPreviewImage(options: [:]) {
-            if let nsImage = item as? NSImage {
-                thumbnail = nsImage
-                return
-            } else if let data = item as? Data {
-                thumbnail = NSImage(data: data)
-                return
+        // The completion-handler form: the async one traps when the provider
+        // has no preview, which it reports as a nil item and no error.
+        let preview: ShareImage? = await withCheckedContinuation { continuation in
+            provider.loadPreviewImage(options: [:]) { item, _ in
+                let image: ShareImage? = if let image = item as? ShareImage {
+                    image
+                } else if let data = item as? Data {
+                    ShareImage(data: data)
+                } else {
+                    nil
+                }
+                continuation.resume(returning: image)
             }
+        }
+        if let preview {
+            thumbnail = preview
+            return
         }
 
         if provider.hasItemConformingToTypeIdentifier("public.image") {
             thumbnail = await withCheckedContinuation { continuation in
                 provider.loadItem(forTypeIdentifier: "public.image") { item, _ in
-                    let image: NSImage?
+                    let image: ShareImage?
                     if let data = item as? Data {
-                        image = NSImage(data: data)
-                    } else if let url = item as? URL, let nsImage = NSImage(contentsOf: url) {
-                        image = nsImage
+                        image = ShareImage(data: data)
+                    } else if let url = item as? URL, let data = try? Data(contentsOf: url) {
+                        image = ShareImage(data: data)
                     } else {
                         image = nil
                     }
@@ -168,8 +241,8 @@ private struct RoomGridItem: View {
 
     @ViewBuilder
     private var avatar: some View {
-        if let data = room.avatarData, let nsImage = NSImage(data: data) {
-            Image(nsImage: nsImage)
+        if let data = room.avatarData, let image = ShareImage(data: data) {
+            Image(shareImage: image)
                 .resizable()
                 .scaledToFill()
                 .clipShape(Circle())
@@ -192,6 +265,26 @@ private struct RoomGridItem: View {
         return String(name.prefix(2)).uppercased()
     }
 }
+
+#if os(iOS)
+// MARK: - Handed Over
+
+/// What the iOS extension shows once the items are with Plic.
+private struct HandedOverView: View {
+    let roomName: String
+    let itemCount: Int
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Waiting in Plic", systemImage: "checkmark.circle")
+        } description: {
+            Text(itemCount == 1
+                ? "Open Plic to send it to \(roomName). It is waiting in the conversation."
+                : "Open Plic to send them to \(roomName). They are waiting in the conversation.")
+        }
+    }
+}
+#endif
 
 // MARK: - ShareableRoom (local copy)
 

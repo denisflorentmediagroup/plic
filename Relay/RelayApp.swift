@@ -383,22 +383,9 @@ struct RelayApp: App {
     /// record, navigates to the target room, and stages the attachments in the
     /// compose bar for user review.
     private func checkForPendingShare() {
-        guard let container = AppGroup.containerURL else { return }
-
-        let signalURL = container.appending(path: "latest-share-id.txt")
-        guard let idString = try? String(contentsOf: signalURL, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
-              let shareId = UUID(uuidString: idString) else {
-            return
-        }
-
-        // Remove the signal file immediately to avoid re-processing.
-        try? FileManager.default.removeItem(at: signalURL)
-
-        let pendingShares = PendingShareStore.loadAll()
-        guard let share = pendingShares.first(where: { $0.id == shareId }) else {
-            logger.warning("Pending share not found: \(idString)")
-            return
-        }
+        guard let share = PendingShareStore.takeLatestShare() else { return }
+        let shareId = share.id
+        let idString = shareId.uuidString
 
         logger.info("Share handoff: \(share.filenames.count) file(s) for room \(share.roomId)")
 

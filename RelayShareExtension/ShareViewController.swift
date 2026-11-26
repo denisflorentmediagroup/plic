@@ -43,7 +43,10 @@ class ShareViewController: NSViewController {
             rooms: rooms,
             attachmentCount: attachmentCount,
             onSend: { [weak self] roomId in
+                // The extension closes either way: the request completes or
+                // is cancelled inside.
                 await self?.handleSend(roomId: roomId)
+                return true
             },
             onCancel: { [weak self] in
                 self?.cancel()
@@ -60,37 +63,17 @@ class ShareViewController: NSViewController {
 
     private func handleSend(roomId: String) async {
         guard let extensionContext else { return }
-        guard let pendingDir = pendingSharesDirectoryURL() else {
-            extensionContext.cancelRequest(withError: ShareError.containerUnavailable)
+        do {
+            try await ShareHandoff.handOver(
+                extensionContext.inputItems as? [NSExtensionItem] ?? [], to: roomId
+            )
+        } catch {
+            extensionContext.cancelRequest(withError: error)
             return
         }
 
-        var savedFilenames: [String] = []
-
-        for inputItem in extensionContext.inputItems as? [NSExtensionItem] ?? [] {
-            for provider in inputItem.attachments ?? [] {
-                if let filename = await copyAttachment(provider: provider, to: pendingDir) {
-                    savedFilenames.append(filename)
-                }
-            }
-        }
-
-        guard !savedFilenames.isEmpty else {
-            extensionContext.cancelRequest(withError: ShareError.noAttachments)
-            return
-        }
-
-        let share = PendingShare(
-            roomId: roomId,
-            filenames: savedFilenames
-        )
-        savePendingShare(share)
-
-        // Signal the main app to pick up this pending share. We write the
-        // share ID to the app group container and activate the app by
-        // bundle ID to avoid the URL-based dispatch that creates a new window.
-        writeLatestShareId(share.id)
-
+        // Activate the main app by bundle ID, so it picks the share up, rather
+        // than through a URL, which would open a new window.
         let bundleId = "im.plic"
         if let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).first {
             app.activate()
@@ -101,125 +84,9 @@ class ShareViewController: NSViewController {
         extensionContext.completeRequest(returningItems: nil)
     }
 
-    // MARK: - File Handling
-
-    private func copyAttachment(provider: NSItemProvider, to directory: URL) async -> String? {
-        let supportedTypes: [UTType] = [.image, .movie, .audio, .pdf, .data]
-        guard let matchingType = supportedTypes.first(where: { provider.hasItemConformingToTypeIdentifier($0.identifier) }) else {
-            return nil
-        }
-
-        return await withCheckedContinuation { continuation in
-            provider.loadFileRepresentation(forTypeIdentifier: matchingType.identifier) { url, error in
-                guard let url, error == nil else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                let filename = "\(UUID().uuidString)-\(url.lastPathComponent)"
-                let destination = directory.appending(path: filename)
-                do {
-                    try FileManager.default.copyItem(at: url, to: destination)
-                    continuation.resume(returning: filename)
-                } catch {
-                    continuation.resume(returning: nil)
-                }
-            }
-        }
-    }
-
-    // MARK: - App Group Container
-
-    private static let pendingSharesDir = {
-        #if DEBUG
-        "pending-shares-debug"
-        #else
-        "pending-shares"
-        #endif
-    }()
-
-    private static let manifestFilename = {
-        #if DEBUG
-        "pending-shares-debug.json"
-        #else
-        "pending-shares.json"
-        #endif
-    }()
-
-    private func pendingSharesDirectoryURL() -> URL? {
-        guard let container = AppGroup.containerURL else { return nil }
-        let url = container.appending(
-            path: Self.pendingSharesDir,
-            directoryHint: .isDirectory
-        )
-        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
-    }
-
-    private func savePendingShare(_ share: PendingShare) {
-        guard let container = AppGroup.containerURL else { return }
-        let manifestURL = container.appending(path: Self.manifestFilename)
-
-        var existing: [PendingShare] = []
-        if let data = try? Data(contentsOf: manifestURL) {
-            existing = (try? JSONDecoder().decode([PendingShare].self, from: data)) ?? []
-        }
-        existing.append(share)
-
-        if let data = try? JSONEncoder().encode(existing) {
-            try? data.write(to: manifestURL, options: .atomic)
-        }
-    }
-
-    /// Writes the latest share ID to the app group container so the main app
-    /// knows which pending share to pick up on activation.
-    private func writeLatestShareId(_ id: UUID) {
-        guard let container = AppGroup.containerURL else { return }
-        let url = container.appending(path: "latest-share-id.txt")
-        try? id.uuidString.write(to: url, atomically: true, encoding: .utf8)
-    }
-
     // MARK: - Cancel
 
     private func cancel() {
         extensionContext?.cancelRequest(withError: ShareError.cancelled)
-    }
-}
-
-// MARK: - PendingShare (local copy)
-
-/// Lightweight copy of the ``PendingShare`` model for the share extension.
-///
-/// The extension cannot link RelayInterface (which depends on AppKit via
-/// ``MatrixServiceProtocol``), so it uses its own identical Codable struct.
-private struct PendingShare: Codable {
-    let id: UUID
-    let roomId: String
-    let filenames: [String]
-    let timestamp: Date
-
-    init(roomId: String, filenames: [String]) {
-        self.id = UUID()
-        self.roomId = roomId
-        self.filenames = filenames
-        self.timestamp = .now
-    }
-}
-
-// MARK: - Errors
-
-private enum ShareError: Error, LocalizedError {
-    case containerUnavailable
-    case noAttachments
-    case cancelled
-
-    var errorDescription: String? {
-        switch self {
-        case .containerUnavailable:
-            "Could not access shared container."
-        case .noAttachments:
-            "No attachments found to share."
-        case .cancelled:
-            "Share cancelled."
-        }
     }
 }

@@ -60,7 +60,8 @@ struct MainView: View {
                 matrixService.suspendTimeline(roomId: oldRoomId)
             }
         }
-        .onChange(of: appActions.pendingRoomId) { _, roomId in
+        // Initial too: a share picked up at launch sets it before this view exists.
+        .onChange(of: appActions.pendingRoomId, initial: true) { _, roomId in
             guard let roomId else { return }
             appActions.pendingRoomId = nil
             selectedRoomId = roomId
