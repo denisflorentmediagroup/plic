@@ -568,6 +568,9 @@ struct TimelineMessageMapper: Sendable { // swiftlint:disable:this type_body_len
             mapState,
             "\(result.count) mapped, \(cacheHits) hits, \(cacheMisses) misses, \(ffiLookups) FFI lookups"
         )
+        // As in the full mapping: a call's leave event would otherwise show
+        // as a second "started a call" once the timeline updates live.
+        result = Self.deduplicateCallEvents(result)
         return MappingResult(messages: result, unresolvedReplyEventIds: pendingReplyFetchIds)
     }
 
