@@ -13,7 +13,11 @@
 // limitations under the License.
 
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import RelayInterface
 import SwiftUI
 
@@ -74,10 +78,10 @@ struct LocationMessageView: View {
             }
             if let mapsURL {
                 Button("Open in Maps", systemImage: "map") {
-                    NSWorkspace.shared.open(mapsURL)
+                    PlatformActions.open(mapsURL)
                 }
                 .font(.caption)
-                .buttonStyle(.link)
+                .buttonStyle(.inlineLink)
             }
         }
         .padding(.horizontal, BubbleStyle.horizontalPadding)

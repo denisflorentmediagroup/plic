@@ -193,7 +193,7 @@ private let sampleReactions: [TimelineMessage.ReactionGroup] = [
         Text("Nice, rooms are loading way faster now.")
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .background(Color(.unemphasizedSelectedContentBackgroundColor))
+            .background(Color(PlatformColor.unemphasizedSelection))
             .clipShape(.rect(cornerRadius: 17))
             .overlay(alignment: .topTrailing) {
                 MessageReactionBadges(
@@ -214,7 +214,7 @@ private let sampleReactions: [TimelineMessage.ReactionGroup] = [
         Text("Hello!")
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .background(Color(.unemphasizedSelectedContentBackgroundColor))
+            .background(Color(PlatformColor.unemphasizedSelection))
             .clipShape(.rect(cornerRadius: 17))
             .overlay(alignment: .topTrailing) {
                 MessageReactionBadges(

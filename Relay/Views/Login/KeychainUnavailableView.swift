@@ -53,7 +53,7 @@ struct KeychainUnavailableView: View {
             VStack(alignment: .leading, spacing: 12) {
                 ExplanationRow(
                     symbol: "key.horizontal",
-                    text: "Plic encrypts everything it keeps on this Mac with a key held in your "
+                    text: "Plic encrypts everything it keeps on this \(PlatformActions.deviceName) with a key held in your "
                         + "Keychain, and keeps your session there too. The Keychain didn’t "
                         + "provide them just now."
                 )
@@ -65,7 +65,7 @@ struct KeychainUnavailableView: View {
                 ExplanationRow(
                     symbol: "arrow.clockwise",
                     text: "This is usually temporary. Trying again changes nothing on disk. If it "
-                        + "keeps happening, restarting your Mac normally restores access."
+                        + "keeps happening, restarting your \(PlatformActions.deviceName) normally restores access."
                 )
             }
             .frame(maxWidth: 460, alignment: .leading)

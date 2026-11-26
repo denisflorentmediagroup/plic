@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 
 /// Which links in message text Plic makes clickable, and will open.
 ///

@@ -55,6 +55,7 @@ struct SettingsAcknowledgementsTab: View {
     @State private var selection: Document?
     @State private var text = ""
 
+#if os(macOS)
     var body: some View {
         HSplitView {
             List(Self.documents, selection: $selection) { document in
@@ -102,6 +103,40 @@ struct SettingsAcknowledgementsTab: View {
             .background(.bar)
         }
     }
+
+#else
+    var body: some View {
+        // iOS: the list drills into each licence rather than splitting the pane.
+        List {
+            Section {
+                ForEach(Self.documents) { document in
+                    NavigationLink {
+                        ScrollView {
+                            Text(Self.load(document) ?? "")
+                                .font(.system(.caption, design: .monospaced))
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding()
+                        }
+                        .navigationTitle(document.title)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(document.title)
+                            Text(document.subtitle)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                Text("Plic is built on open source.")
+            } footer: {
+                Text("Plic is a fork of Relay by Link Dupont, Andrew Hunter, Lukas Frias Santos and other contributors.")
+            }
+        }
+    }
+
+#endif
 
     /// Reads a bundled licence, or returns `nil` if it is missing.
     ///

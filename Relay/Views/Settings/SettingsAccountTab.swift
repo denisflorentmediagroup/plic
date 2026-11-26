@@ -308,8 +308,7 @@ private struct CopyableLabeledContent: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
                 Button("Copy \(label)", systemImage: "doc.on.doc") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(value, forType: .string)
+                    PlatformActions.copy(value)
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)

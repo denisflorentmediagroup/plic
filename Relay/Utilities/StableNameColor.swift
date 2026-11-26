@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 
 extension Color {
@@ -37,19 +41,24 @@ extension Color {
         let hash = Self.djb2Hash(name)
         let hueDegrees = Double(hash % 360)
 
-        let nsColor = NSColor(name: nil) { appearance in
-            if appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua {
-                // Dark mode: moderate lightness, slightly higher chroma.
-                let (r, g, b) = Self.oklchToSRGB(L: 0.55, C: 0.12, H: hueDegrees)
-                return NSColor(srgbRed: r, green: g, blue: b, alpha: 1)
-            } else {
-                // Light mode: higher lightness, gentler chroma.
-                let (r, g, b) = Self.oklchToSRGB(L: 0.72, C: 0.11, H: hueDegrees)
-                return NSColor(srgbRed: r, green: g, blue: b, alpha: 1)
-            }
-        }
+        // Dark mode: moderate lightness, slightly higher chroma.
+        let dark = Self.oklchToSRGB(L: 0.55, C: 0.12, H: hueDegrees)
+        // Light mode: higher lightness, gentler chroma.
+        let light = Self.oklchToSRGB(L: 0.72, C: 0.11, H: hueDegrees)
 
+        #if os(macOS)
+        let nsColor = NSColor(name: nil) { appearance in
+            let (r, g, b) = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: r, green: g, blue: b, alpha: 1)
+        }
         self.init(nsColor: nsColor)
+        #else
+        let uiColor = UIColor { traits in
+            let (r, g, b) = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: r, green: g, blue: b, alpha: 1)
+        }
+        self.init(uiColor: uiColor)
+        #endif
     }
 
     // MARK: - OKLCH to sRGB Conversion

@@ -108,7 +108,27 @@ struct SignInPage: View {
         .safeAreaInset(edge: .top) {
             BackBar(label: "Welcome") { step = .welcome }
         }
+        #if DEBUG
+        .onAppear(perform: prefillForTesting)
+        #endif
     }
+
+    #if DEBUG
+    /// Development builds only: fills the form from the environment the app
+    /// was launched with, so a test run against the local test server needs
+    /// no typing in a simulator. Release builds compile none of this.
+    private func prefillForTesting() {
+        let environment = ProcessInfo.processInfo.environment
+        guard matrixIDText.isEmpty, let id = environment["PLIC_TEST_MATRIX_ID"] else { return }
+        matrixIDText = id
+        password = environment["PLIC_TEST_PASSWORD"] ?? ""
+        if let homeserver = environment["PLIC_TEST_HOMESERVER"] {
+            customHomeserver = homeserver
+            advancedExpanded = true
+        }
+        validateMatrixID()
+    }
+    #endif
 
     // MARK: - Validation
 

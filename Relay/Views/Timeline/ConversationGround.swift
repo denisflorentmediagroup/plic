@@ -36,8 +36,8 @@ struct ConversationGround: View {
                 // the standard depth lands on the shade a glass surface gets.
                 Color.black.opacity(depth * Self.glassTintScale)
             } else {
-                Color(nsColor: .windowBackgroundColor)
-                Color(nsColor: .underPageBackgroundColor).opacity(depth)
+                Color(PlatformColor.windowBackground)
+                Color(PlatformColor.underPageBackground).opacity(depth)
             }
         }
     }

@@ -117,7 +117,7 @@ struct RoomListView: View {
         .animation(.default, value: pinned.map(\.id))
         .animation(.default, value: unpinned.map(\.id))
         .animation(.default, value: invites.map(\.id))
-        .focusSection()
+        .focusSectionOnMac()
         .toolbar {
             ToolbarItemGroup(placement: .automatic) {
                 roomDirectoryButton

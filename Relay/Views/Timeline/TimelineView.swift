@@ -149,7 +149,12 @@ struct TimelineView: View { // swiftlint:disable:this type_body_length
     @AppStorage("behavior.alwaysLoadNewest") private var alwaysLoadNewest = true
     @AppStorage("behavior.showMembershipEvents") private var globalShowMembershipEvents = true
     @AppStorage("behavior.showStateEvents") private var globalShowStateEvents = true
+    #if os(macOS)
     @AppStorage("labs.timelineUseLazyVStack") private var timelineUseLazyVStack = false
+    #else
+    /// iOS has no table renderer; the lazy stack is its timeline.
+    private let timelineUseLazyVStack = true
+    #endif
 
     @State private var lazyVStackScrollPosition = ScrollPosition(idType: String.self, edge: .bottom)
 
@@ -600,7 +605,7 @@ struct TimelineView: View { // swiftlint:disable:this type_body_length
                     markAsReadIfNeeded()
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: applicationDidBecomeActiveNotification)) { _ in
                 markAsReadIfNeeded()
             }
             .overlay(alignment: .bottomTrailing) { scrollToBottomButton }
@@ -702,7 +707,7 @@ struct TimelineView: View { // swiftlint:disable:this type_body_length
     /// Marks the room as read when the user can see the latest messages.
     /// Guards on near-bottom, app-active, and non-read-only state.
     private func markAsReadIfNeeded() {
-        guard !readOnly, isNearBottom, NSApp.isActive else { return }
+        guard !readOnly, isNearBottom, PlatformActions.isAppActive else { return }
         Task { await matrixService.markAsRead(roomId: roomId, sendPublicReceipt: sendReadReceipts) }
         DeliveredNotifications.remove(forRoom: roomId)
     }
@@ -742,6 +747,7 @@ struct TimelineView: View { // swiftlint:disable:this type_body_length
                 scrollPosition: $lazyVStackScrollPosition
             )
         } else {
+            #if os(macOS)
             TimelineTableViewRepresentable(
                 rows: cachedMessageRows,
                 hasReachedEnd: viewModel.hasReachedEnd,
@@ -765,6 +771,7 @@ struct TimelineView: View { // swiftlint:disable:this type_body_length
                 scrollProxy: tableProxy
             )
             .ignoresSafeArea()
+            #endif
         }
     }
 
@@ -954,8 +961,7 @@ struct TimelineView: View { // swiftlint:disable:this type_body_length
         case .forward(let message):
             messageToForward = message
         case .copy(let text):
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
+            PlatformActions.copy(text)
         case .togglePin(let eventId):
             let isPinned = matrixService.rooms
                 .first(where: { $0.id == roomId })?

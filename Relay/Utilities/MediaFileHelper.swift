@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import CryptoKit
 import RelayInterface
 import UniformTypeIdentifiers
@@ -98,6 +102,7 @@ enum MediaFileHelper {
             data = downloaded
         }
 
+        #if os(macOS)
         let panel = NSSavePanel()
         panel.nameFieldStringValue = mediaInfo.filename
         if let message { panel.message = message }
@@ -106,6 +111,9 @@ enum MediaFileHelper {
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
         try data.write(to: url)
+        #else
+        try await DocumentExporter.export(data, filename: mediaInfo.filename)
+        #endif
     }
 
     /// Errors specific to media file operations.

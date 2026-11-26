@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import RelayInterface
 import SwiftUI
 
@@ -125,7 +129,7 @@ struct MessageBubbleContent: View {
                 Button("Discard", role: .destructive) { actions.cancelSend(message.id) }
             }
             .font(.caption2)
-            .buttonStyle(.link)
+            .buttonStyle(.inlineLink)
         }
         .padding(.horizontal, BubbleStyle.horizontalPadding)
     }
@@ -297,8 +301,7 @@ struct MessageBubbleContent: View {
                 guard let parsed = NSAttributedString(matrixHTML: html) else { return nil }
                 let emoteResult = NSMutableAttributedString()
                 let nameFont = MessageTextScale.baseFont
-                let italicDesc = nameFont.fontDescriptor.withSymbolicTraits(.italic)
-                let italicFont = NSFont(descriptor: italicDesc, size: nameFont.pointSize) ?? nameFont
+                let italicFont = nameFont.adding(.italic)
                 emoteResult.append(NSAttributedString(
                     string: "*\(message.displayName)* ",
                     attributes: [.font: italicFont]
@@ -310,8 +313,7 @@ struct MessageBubbleContent: View {
         }
         // Markdown fallback with italic name prefix.
         let nameFont = MessageTextScale.baseFont
-        let italicDesc = nameFont.fontDescriptor.withSymbolicTraits(.italic)
-        let italicFont = NSFont(descriptor: italicDesc, size: nameFont.pointSize) ?? nameFont
+        let italicFont = nameFont.adding(.italic)
         let result = NSMutableAttributedString(
             string: "*\(message.displayName)* ",
             attributes: [.font: italicFont]

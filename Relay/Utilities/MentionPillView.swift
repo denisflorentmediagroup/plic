@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 
 /// The visual style applied to a mention pill, determining text and background colors.
@@ -161,7 +165,7 @@ struct MentionPillView: View {
         )
     }
     .padding()
-    .background(Color(.unemphasizedSelectedContentBackgroundColor))
+    .background(Color(PlatformColor.unemphasizedSelection))
 }
 
 #Preview("Outgoing Blue Bubble") {

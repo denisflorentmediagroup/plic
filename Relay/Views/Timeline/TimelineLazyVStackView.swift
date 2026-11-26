@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import RelayInterface
 import SwiftUI
 
@@ -348,18 +352,22 @@ final class SwipeScrollHandler {
     private var swipingMessageID: String?
 
     func startMonitoring() {
+        #if os(macOS)
         guard scrollMonitor == nil else { return }
         scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
             guard let self else { return event }
             return self.handleScrollWheel(event)
         }
+        #endif
     }
 
     func stopMonitoring() {
+        #if os(macOS)
         if let scrollMonitor {
             NSEvent.removeMonitor(scrollMonitor)
         }
         scrollMonitor = nil
+        #endif
     }
 
     deinit {
@@ -368,6 +376,7 @@ final class SwipeScrollHandler {
         }
     }
 
+    #if os(macOS)
     /// Returns `nil` to consume the event, or the event itself to pass it through.
     private func handleScrollWheel(_ event: NSEvent) -> NSEvent? {
         switch event.phase {
@@ -457,6 +466,7 @@ final class SwipeScrollHandler {
             window.sendEvent(cancelEvent)
         }
     }
+    #endif
 
     private func applyDelta() {
         guard let id = swipingMessageID else { return }

@@ -128,7 +128,7 @@ struct SearchResultsList: View {
             Label("Messages", systemImage: "text.magnifyingglass")
         } footer: {
             if !searchModel.messageResults.isEmpty || searchModel.isSearchingMessages {
-                Text("Only messages this Mac has received are searched.")
+                Text("Only messages this \(PlatformActions.deviceName) has received are searched.")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }

@@ -20,25 +20,6 @@ import SwiftUI
 /// ``MainView`` uses a `NavigationSplitView` with the room list in the sidebar and the
 /// selected room's detail view (or compose view) in the detail area. An optional inspector
 /// panel on the trailing edge shows room info or a selected user's profile.
-/// Identifies a space whose settings sheet is open, carrying the details it edits.
-struct SpaceSettingsItem: Identifiable {
-    let id: String
-    let details: RoomDetails
-}
-
-/// Identifies a space the user is inviting someone to.
-struct SpaceInviteItem: Identifiable {
-    let id: String
-    let name: String
-}
-
-/// Identifies a space the user wants to leave, carrying the children for confirmation.
-struct LeaveSpaceItem: Identifiable {
-    let id: String
-    let name: String
-    let children: [LeaveSpaceChild]
-}
-
 struct MainView: View { // swiftlint:disable:this type_body_length
     @Environment(\.matrixService) private var matrixService
     @Environment(\.errorReporter) private var errorReporter

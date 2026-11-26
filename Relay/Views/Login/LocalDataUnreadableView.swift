@@ -46,7 +46,7 @@ struct LocalDataUnreadableView: View {
                 .accessibilityHidden(true)
 
             VStack(spacing: 10) {
-                Text("This Mac can no longer read its saved messages")
+                Text("This \(PlatformActions.deviceName) can no longer read its saved messages")
                     .font(.title2)
                     .bold()
                     .multilineTextAlignment(.center)
@@ -60,7 +60,7 @@ struct LocalDataUnreadableView: View {
             VStack(alignment: .leading, spacing: 12) {
                 explanation(
                     "key.slash",
-                    "Plic encrypts everything it stores on this Mac with a key kept in your "
+                    "Plic encrypts everything it stores on this \(PlatformActions.deviceName) with a key kept in your "
                         + "Keychain. That key is gone — most often after a Keychain reset, a "
                         + "migration to new hardware, or restoring the app from a backup."
                 )
@@ -76,7 +76,7 @@ struct LocalDataUnreadableView: View {
                 )
                 explanation(
                     "exclamationmark.triangle",
-                    "Older encrypted messages stay unreadable on this Mac unless you restore "
+                    "Older encrypted messages stay unreadable on this \(PlatformActions.deviceName) unless you restore "
                         + "them from key backup, or verify this device from another one that "
                         + "still has the keys."
                 )

@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 
 // MARK: - Custom Attribute Keys
@@ -25,6 +29,7 @@ extension NSAttributedString.Key {
     static let mentionDisplayName = NSAttributedString.Key("relay.mentionDisplayName")
 }
 
+#if os(macOS)
 // MARK: - PillTextAttachmentViewProvider
 
 /// Provides a live SwiftUI ``MentionPillView`` for inline rendering of
@@ -74,6 +79,8 @@ nonisolated final class PillTextAttachmentViewProvider: NSTextAttachmentViewProv
         }
     }
 }
+
+#endif
 
 // MARK: - PillTextAttachment
 
@@ -145,7 +152,9 @@ nonisolated final class PillTextAttachment: NSTextAttachment, @unchecked Sendabl
         self.style = style
         self.showAtPrefix = showAtPrefix
         super.init(data: nil, ofType: nil)
+        #if os(macOS)
         self.attachmentCell = nil
+        #endif
 
         let rendered = Self.renderPill(
             userId: userId,
@@ -165,6 +174,7 @@ nonisolated final class PillTextAttachment: NSTextAttachment, @unchecked Sendabl
 
     // MARK: - View Provider
 
+    #if os(macOS)
     override var usesTextAttachmentView: Bool { true }
 
     @preconcurrency
@@ -180,6 +190,7 @@ nonisolated final class PillTextAttachment: NSTextAttachment, @unchecked Sendabl
             location: location
         )
     }
+    #endif
 
     // MARK: - Image Fallback
 
@@ -192,26 +203,40 @@ nonisolated final class PillTextAttachment: NSTextAttachment, @unchecked Sendabl
     ) -> (image: NSImage, size: CGSize) {
         MainActor.assumeIsolated {
             let tintColor = Color(stableColorFor: userId)
+            #if os(macOS)
             let colorScheme: ColorScheme =
                 NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
                     ? .dark : .light
+            #else
+            let colorScheme: ColorScheme = UITraitCollection.current.userInterfaceStyle == .dark ? .dark : .light
+            #endif
             let pillView = MentionPillView(
                 displayName: displayName, tintColor: tintColor, style: style,
                 showAtPrefix: showAtPrefix, fontSize: fontSize
             )
             .environment(\.colorScheme, colorScheme)
             let renderer = ImageRenderer(content: pillView)
+            #if os(macOS)
             renderer.scale = 2
-
             if let image = renderer.nsImage {
                 return (image, image.size)
             }
+            #else
+            renderer.scale = UITraitCollection.current.displayScale
+            if let image = renderer.uiImage {
+                return (image, image.size)
+            }
+            #endif
             let size = MentionPillView.measureSize(
                 displayName: displayName,
                 font: NSFont.systemFont(ofSize: fontSize),
                 showAtPrefix: showAtPrefix
             )
+            #if os(macOS)
             return (NSImage(size: size), size)
+            #else
+            return (UIImage(), size)
+            #endif
         }
     }
 

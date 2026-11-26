@@ -193,7 +193,7 @@ struct LinkPreviewView: View {
         )
         .contentShape(.rect(cornerRadius: 12))
         .onTapGesture {
-            NSWorkspace.shared.open(url)
+            PlatformActions.open(url)
         }
     }
 

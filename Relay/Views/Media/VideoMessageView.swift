@@ -172,7 +172,11 @@ struct VideoMessageView: View {
                     height: displaySize.height * 2
                 )
                 if let cgImage = try? await generator.image(at: .zero).image {
+                    #if os(macOS)
                     thumbnail = NSImage(cgImage: cgImage, size: .zero)
+                    #else
+                    thumbnail = UIImage(cgImage: cgImage)
+                    #endif
                 }
                 // The resource loader holds its delegate weakly: keep the source
                 // alive until the frame is out.

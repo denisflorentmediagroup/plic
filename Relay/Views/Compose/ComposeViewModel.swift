@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import OSLog
 import RelayInterface
 import UniformTypeIdentifiers
@@ -360,10 +364,15 @@ final class ComposeViewModel {
 
             let fileData: Data
             if match.type == .tiff {
+                #if os(macOS)
                 guard let rep = NSBitmapImageRep(data: rawData),
                       let png = rep.representation(using: .png, properties: [:])
                 else { return }
                 fileData = png
+                #else
+                guard let png = UIImage(data: rawData)?.pngData() else { return }
+                fileData = png
+                #endif
             } else {
                 fileData = rawData
             }

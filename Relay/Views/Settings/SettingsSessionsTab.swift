@@ -173,7 +173,7 @@ struct SettingsSessionsTab: View {
                 case .passwordRequired:
                     passwordRequest = request
                 case .managedElsewhere(let url):
-                    if let url = URL(string: url) { NSWorkspace.shared.open(url) }
+                    if let url = URL(string: url) { PlatformActions.open(url) }
                 }
             } catch {
                 errorReporter.report(.sessionsFailed(error.localizedDescription))

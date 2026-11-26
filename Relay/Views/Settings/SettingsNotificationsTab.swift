@@ -190,7 +190,7 @@ struct SettingsNotificationsTab: View {
 
                 Button("Open System Settings…") {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings") {
-                        NSWorkspace.shared.open(url)
+                        PlatformActions.open(url)
                     }
                 }
             }

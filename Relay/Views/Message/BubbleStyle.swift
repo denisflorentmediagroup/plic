@@ -84,7 +84,7 @@ struct BubbleStyle {
         } else if colored {
             background = Color(stableColorFor: message.senderID)
         } else {
-            background = Color(.unemphasizedSelectedContentBackgroundColor)
+            background = Color(PlatformColor.unemphasizedSelection)
         }
         return BubbleStyle(
             backgroundColor: background,

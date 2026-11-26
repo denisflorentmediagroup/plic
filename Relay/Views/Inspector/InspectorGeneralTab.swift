@@ -418,7 +418,7 @@ struct InspectorGeneralTab: View {
                         Label("Request to Join", systemImage: "hand.raised").tag("knock")
                     }
                     .labelsHidden()
-                    .pickerStyle(.radioGroup)
+                    .radioGroupPickerStyle()
 
                     Text(RoomAccessLabels.joinRuleDescription(editJoinRule, entityName: entityName))
                         .font(.caption)
@@ -489,7 +489,7 @@ struct InspectorGeneralTab: View {
                         Label("Anyone (World Readable)", systemImage: "globe").tag("world_readable")
                     }
                     .labelsHidden()
-                    .pickerStyle(.radioGroup)
+                    .radioGroupPickerStyle()
 
                     Text(RoomAccessLabels.historyDescription(editHistoryVisibility))
                         .font(.caption)

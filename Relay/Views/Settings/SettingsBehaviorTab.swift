@@ -55,7 +55,7 @@ struct SettingsBehaviorTab: View {
             } header: {
                 Text("Link Previews")
                 // swiftlint:disable:next line_length
-                Text("A preview is fetched by this Mac from the linked site, which then learns your IP address and when you read the message. Addresses on your local network are never fetched.")
+                Text("A preview is fetched by this \(PlatformActions.deviceName) from the linked site, which then learns your IP address and when you read the message. Addresses on your local network are never fetched.")
             }
 
             Section {
@@ -70,7 +70,7 @@ struct SettingsBehaviorTab: View {
                         Text(mode.label).tag(mode)
                     }
                 }
-                .pickerStyle(.radioGroup)
+                .radioGroupPickerStyle()
             } header: {
                 Text("Media")
                 Text("Hidden previews can always be revealed by clicking on the media.")

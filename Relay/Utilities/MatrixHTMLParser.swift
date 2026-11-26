@@ -13,7 +13,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 
 // MARK: - Matrix Attributed String Keys
 
@@ -230,8 +234,7 @@ extension NSAttributedString {
                 if intent.contains(.stronglyEmphasized) { traits.insert(.bold) }
                 if intent.contains(.emphasized) { traits.insert(.italic) }
                 if !traits.isEmpty {
-                    let desc = baseFont.fontDescriptor.withSymbolicTraits(traits)
-                    let font = NSFont(descriptor: desc, size: baseFont.pointSize) ?? baseFont
+                    let font = baseFont.adding(traits)
                     result.addAttribute(.font, value: font, range: range)
                 }
             }
@@ -474,7 +477,7 @@ private struct MatrixHTMLParser { // swiftlint:disable:this type_body_length
                         string: "\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}",
                         attributes: [
                             .font: MessageTextScale.baseFont,
-                            .foregroundColor: NSColor.separatorColor
+                            .foregroundColor: PlatformColor.separator
                         ]
                     )
                     result.append(separator)
@@ -763,10 +766,7 @@ private struct MatrixHTMLParser { // swiftlint:disable:this type_body_length
             if traits.isEmpty {
                 font = NSFont.systemFont(ofSize: baseSize)
             } else {
-                let desc = NSFont.systemFont(ofSize: baseSize)
-                    .fontDescriptor.withSymbolicTraits(traits)
-                font = NSFont(descriptor: desc, size: baseSize)
-                    ?? NSFont.systemFont(ofSize: baseSize)
+                font = NSFont.systemFont(ofSize: baseSize).adding(traits)
             }
         }
 
@@ -782,10 +782,7 @@ private struct MatrixHTMLParser { // swiftlint:disable:this type_body_length
                 var traits: NSFontDescriptor.SymbolicTraits = []
                 if style.bold { traits.insert(.bold) }
                 if style.italic { traits.insert(.italic) }
-                let desc = NSFont.systemFont(ofSize: scaledSize)
-                    .fontDescriptor.withSymbolicTraits(traits)
-                scaledFont = NSFont(descriptor: desc, size: scaledSize)
-                    ?? NSFont.systemFont(ofSize: scaledSize)
+                scaledFont = NSFont.systemFont(ofSize: scaledSize).adding(traits)
             }
             attrs[.font] = scaledFont
             let offset = style.baselineShift > 0
@@ -817,8 +814,8 @@ private struct MatrixHTMLParser { // swiftlint:disable:this type_body_length
 
         // Spoiler
         if style.isSpoiler {
-            attrs[.foregroundColor] = NSColor.labelColor.withAlphaComponent(0.0)
-            attrs[.backgroundColor] = NSColor.labelColor.withAlphaComponent(0.8)
+            attrs[.foregroundColor] = PlatformColor.label.withAlphaComponent(0.0)
+            attrs[.backgroundColor] = PlatformColor.label.withAlphaComponent(0.8)
             attrs[.matrixSpoiler] = true
         }
 

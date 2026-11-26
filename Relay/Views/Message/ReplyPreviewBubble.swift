@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import RelayInterface
 import SwiftUI
 
@@ -67,7 +71,7 @@ struct ReplyPreviewBubble: View {
             .padding(.vertical, BubbleStyle.verticalPadding)
             .background {
                 BubbleStyle.shape
-                    .strokeBorder(Color(.separatorColor), lineWidth: 1)
+                    .strokeBorder(Color(PlatformColor.separator), lineWidth: 1)
             }
     }
 
@@ -83,7 +87,7 @@ struct ReplyPreviewBubble: View {
                     .opacity(0.5)
             } else {
                 RoundedRectangle(cornerRadius: BubbleStyle.cornerRadius, style: .continuous)
-                    .fill(Color(.separatorColor).opacity(0.2))
+                    .fill(Color(PlatformColor.separator).opacity(0.2))
                     .frame(width: Self.thumbnailSize, height: Self.thumbnailSize)
                     .overlay {
                         Image(systemName: "photo")
@@ -93,7 +97,7 @@ struct ReplyPreviewBubble: View {
         }
         .overlay {
             BubbleStyle.shape
-                .strokeBorder(Color(.separatorColor), lineWidth: 1)
+                .strokeBorder(Color(PlatformColor.separator), lineWidth: 1)
         }
     }
 }

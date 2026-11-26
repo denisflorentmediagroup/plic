@@ -79,7 +79,7 @@ struct SettingsEncryptionTab: View {
             } header: {
                 Text("Account Recovery")
                 // swiftlint:disable:next line_length
-                Text("A recovery key lets a new session read your encrypted history when every other session is gone. Plic never sees it; keep it somewhere safe, outside this Mac.")
+                Text("A recovery key lets a new session read your encrypted history when every other session is gone. Plic never sees it; keep it somewhere safe, outside this \(PlatformActions.deviceName).")
             }
         }
         .formStyle(.grouped)
@@ -198,8 +198,7 @@ private struct RecoveryKeySheet: View {
                 .background(.quaternary, in: .rect(cornerRadius: 8))
             HStack {
                 Button(didCopy ? "Copied" : "Copy", systemImage: didCopy ? "checkmark" : "doc.on.doc") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(recoveryKey, forType: .string)
+                    PlatformActions.copy(recoveryKey, isSecret: true)
                     didCopy = true
                 }
                 Spacer()

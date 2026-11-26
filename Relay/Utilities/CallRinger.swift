@@ -13,7 +13,11 @@
 // limitations under the License.
 
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 
 /// Rings for an incoming call: a system sound a few times over, stopped
 /// when the user answers or the ringing has gone on long enough.
@@ -25,7 +29,11 @@ final class CallRinger {
     static let shared = CallRinger()
 
     private var ringTask: Task<Void, Never>?
+    #if os(macOS)
     private let sound = NSSound(named: "Glass")
+    #else
+    private let sound: SystemAlertSound? = SystemAlertSound()
+    #endif
 
     /// How many times the sound plays, two seconds apart.
     private static let rings = 4

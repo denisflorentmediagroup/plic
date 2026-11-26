@@ -49,14 +49,29 @@ struct FileMessageView: View {
         return .data
     }
 
+    #if os(macOS)
     /// The system icon for this file type, looked up via NSWorkspace.
-    private var fileIcon: NSImage {
-        NSWorkspace.shared.icon(for: resolvedContentType)
+    private var fileIcon: Image {
+        Image(nsImage: NSWorkspace.shared.icon(for: resolvedContentType))
     }
+    #else
+    /// iOS lends no per-type document icons; the closest SF Symbol stands in.
+    private var fileIcon: Image {
+        let type = resolvedContentType
+        let symbol = if type.conforms(to: .pdf) { "doc.richtext.fill" }
+            else if type.conforms(to: .archive) { "doc.zipper" }
+            else if type.conforms(to: .audio) { "waveform" }
+            else if type.conforms(to: .movie) { "film.fill" }
+            else if type.conforms(to: .image) { "photo.fill" }
+            else if type.conforms(to: .text) { "doc.text.fill" }
+            else { "doc.fill" }
+        return Image(systemName: symbol)
+    }
+    #endif
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(nsImage: fileIcon)
+            fileIcon
                 .resizable()
                 .scaledToFit()
                 .frame(width: 40, height: 40)

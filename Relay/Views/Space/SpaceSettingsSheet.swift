@@ -146,7 +146,7 @@ struct SpaceSettingsSheet: View {
             Label("Invite Only", systemImage: "envelope").tag("invite")
             Label("Request to Join", systemImage: "hand.raised").tag("knock")
         }
-        .pickerStyle(.radioGroup)
+        .radioGroupPickerStyle()
         .onChange(of: joinRule) {
             saveJoinRule()
         }
@@ -179,7 +179,7 @@ struct SpaceSettingsSheet: View {
             Label("Full History", systemImage: "person.2").tag("shared")
             Label("Anyone (World Readable)", systemImage: "globe").tag("world_readable")
         }
-        .pickerStyle(.radioGroup)
+        .radioGroupPickerStyle()
         .onChange(of: historyVisibility) {
             saveHistoryVisibility()
         }

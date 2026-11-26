@@ -197,7 +197,11 @@ struct CreateEntitySheet: View {
                     Text("Private").tag(false)
                     Text("Public").tag(true)
                 }
+                #if os(macOS)
                 .pickerStyle(.radioGroup)
+                #else
+                .pickerStyle(.segmented)
+                #endif
                 .onChange(of: isPublic) {
                     if showEncryptionToggle {
                         isEncrypted = !isPublic

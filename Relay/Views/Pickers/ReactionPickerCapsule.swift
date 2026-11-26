@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 
 /// A horizontally scrollable capsule of recently used emoji for quick reactions.
@@ -70,6 +74,7 @@ struct ReactionPickerCapsule: View {
     }
 }
 
+#if os(macOS)
 // MARK: - Character Palette Capture
 
 private struct EmojiCaptureField: NSViewRepresentable {
@@ -119,6 +124,7 @@ private struct EmojiCaptureField: NSViewRepresentable {
         }
     }
 }
+#endif
 
 private struct EmojiCell: View {
     let emoji: String

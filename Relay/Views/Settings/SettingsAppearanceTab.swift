@@ -315,7 +315,7 @@ private struct BubbleStyleOption<Content: View>: View {
 private struct PlainBubblePreview: View {
     var body: some View {
         ZStack {
-            Color(.windowBackgroundColor)
+            Color(PlatformColor.windowBackground)
 
             VStack(alignment: .leading, spacing: 3) {
                 plainLine(text: "How's it going?", outgoing: true)
@@ -346,7 +346,7 @@ private struct PlainBubblePreview: View {
 private struct GreyBubblePreview: View {
     var body: some View {
         ZStack {
-            Color(.windowBackgroundColor)
+            Color(PlatformColor.windowBackground)
 
             VStack(alignment: .leading, spacing: 3) {
                 MiniOutgoingBubble(text: "How's it going?")
@@ -371,7 +371,7 @@ private struct GreyBubblePreview: View {
 private struct ColoredBubblePreview: View {
     var body: some View {
         ZStack {
-            Color(.windowBackgroundColor)
+            Color(PlatformColor.windowBackground)
 
             VStack(alignment: .leading, spacing: 3) {
                 MiniOutgoingBubble(
@@ -462,7 +462,7 @@ extension SettingsAppearanceTab {
                 Spacer()
                 if value.wrappedValue != standard {
                     Button("Reset") { value.wrappedValue = standard }
-                        .buttonStyle(.link)
+                        .buttonStyle(.inlineLink)
                 }
             }
             .font(.caption)
@@ -496,7 +496,7 @@ private struct ConversationGroundPreview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            MiniIncomingBubble(text: "Bonjour", color: Color(nsColor: .quaternaryLabelColor), whiteText: false)
+            MiniIncomingBubble(text: "Bonjour", color: Color(PlatformColor.quaternaryLabel), whiteText: false)
             HStack {
                 Spacer()
                 MiniOutgoingBubble(text: "Salut")

@@ -70,7 +70,7 @@ struct PollMessageView: View {
                 if message.isOutgoing && !poll.hasEnded {
                     Button("End Poll") { actions.endPoll(message.eventID) }
                         .font(.caption)
-                        .buttonStyle(.link)
+                        .buttonStyle(.inlineLink)
                 }
             }
         }

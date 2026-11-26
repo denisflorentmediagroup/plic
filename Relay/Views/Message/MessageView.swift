@@ -130,7 +130,7 @@ struct MessageView: View {
                                 Spacer(minLength: 0)
                             }
                             Rectangle()
-                                .fill(Color(.separatorColor))
+                                .fill(Color(PlatformColor.separator))
                                 .frame(width: 2, height: replyIsAdjacentSameSide ? 12 : 24)
                                 .padding(.horizontal, 18)
                                 .padding(.vertical, 2)

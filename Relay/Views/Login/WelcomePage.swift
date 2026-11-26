@@ -32,6 +32,7 @@ struct WelcomePage: View {
                 ActionSection(step: $step)
             }
             .frame(maxWidth: 400)
+            .padding(.horizontal)
 
             Spacer()
         }
@@ -59,7 +60,7 @@ private struct HeroSection: View {
                     .font(.largeTitle)
                     .bold()
 
-                Text("Matrix, natively on your Mac.")
+                Text("Matrix, natively on your \(PlatformActions.deviceName).")
                     .font(.title3)
                     .foregroundStyle(.secondary)
             }

@@ -124,7 +124,7 @@ struct ComposeBar: View {
     // MARK: - Action Buttons
 
     private var actionButtons: some View {
-        ComposeBarActions(compose: compose) {
+        ComposeBarActions(compose: compose, onSend: { Task { await onSend() } }) {
             if !recorder.start() {
                 errorReporter.report(
                     .attachmentSendFailed(
@@ -370,10 +370,27 @@ private struct ComposeBarContent: View {
 private struct ComposeBarActions: View {
     @Bindable var compose: ComposeViewModel
 
+    /// Sends the draft. The Mac sends on Return; a touch keyboard's Return
+    /// breaks the line, so iOS shows a send button instead.
+    var onSend: () -> Void
+
     /// Called when the user presses the microphone button.
     var onStartRecording: () -> Void
 
     @Environment(\.recentEmojiStore) private var recentEmojiStore
+
+    private var recordButton: some View {
+        Button(action: onStartRecording) {
+            Image(systemName: "mic.fill")
+                .font(.system(size: 15, weight: .regular))
+                .frame(width: 36, height: 36)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .glassEffect(in: .circle)
+        .help("Record a voice message")
+        .accessibilityLabel("Record a voice message")
+    }
 
     var body: some View {
         // A click attaches a file, as before; the menu holds what else can
@@ -400,15 +417,25 @@ private struct ComposeBarActions: View {
         .help("Attach a file; hold for a poll")
         .glassEffect(in: .circle)
 
-        Button(action: onStartRecording) {
-            Image(systemName: "mic.fill")
-                .font(.system(size: 15, weight: .regular))
-                .frame(width: 36, height: 36)
-                .contentShape(Circle())
+        #if os(iOS)
+        if compose.hasContent {
+            // In the microphone's place while there is something to send, as in Messages.
+            Button(action: onSend) {
+                Label("Send", systemImage: "arrow.up")
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(Color.accentColor, in: .circle)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+        } else {
+            recordButton
         }
-        .buttonStyle(.plain)
-        .glassEffect(in: .circle)
-        .help("Record a voice message")
+        #else
+        recordButton
+        #endif
 
         Button {
             compose.isShowingEmojiPicker = true

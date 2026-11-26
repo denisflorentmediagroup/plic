@@ -179,7 +179,9 @@ private struct LeaveSpaceChildRow: View {
                 }
             }
         }
+        #if os(macOS)
         .toggleStyle(.checkbox)
+        #endif
     }
 }
 
