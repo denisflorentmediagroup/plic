@@ -466,22 +466,27 @@ private final class RoomEntry: Identifiable {
         listenerTask?.cancel()
         roomInfoHandle = nil
 
+        // The SDK hands over a new reference when the room changes, a new
+        // message included. Once the entry has its baseline, that message
+        // must be checked for a notification, not taken as the baseline.
+        let hasBaseline = hasReceivedInitialInfo
+
         // Re-fetch info and re-subscribe on the new room reference
         Task { [weak self] in
             guard let self else { return }
-            await self.fetchAndApplyRoomInfo()
+            await self.fetchAndApplyRoomInfo(checkNotification: hasBaseline)
             self.listenToRoomInfo()
         }
     }
 
-    private func fetchAndApplyRoomInfo() async {
+    private func fetchAndApplyRoomInfo(checkNotification: Bool = false) async {
         guard let info = try? await room.roomInfo() else { return }
         applyRoomInfo(info, isInitialFetch: true)
         // Await the latest event inline so the timestamp and preview are
         // populated before we trigger the first resort.  This avoids the
         // race where the initial rebuildRoomSummaries() runs while all
         // rooms still have nil timestamps, causing incorrect sort order.
-        await fetchAndApplyLatestEvent(checkNotification: false)
+        await fetchAndApplyLatestEvent(checkNotification: checkNotification)
     }
 
     private func listenToRoomInfo() {
