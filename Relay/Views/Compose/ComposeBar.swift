@@ -12,6 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(iOS)
+import PhotosUI
+#endif
 import RelayInterface
 import SwiftUI
 import UniformTypeIdentifiers
@@ -41,6 +44,9 @@ struct ComposeBar: View {
     @State private var pasteHandler = PasteHandler()
     @State private var mentionSuggestionsHeight: CGFloat = 0
     @State private var recorder = VoiceRecorder()
+    #if os(iOS)
+    @State private var photoSelection: [PhotosPickerItem] = []
+    #endif
 
     @AppStorage(ConversationGround.BarShadow.key)
     private var barShadowOpacity = ConversationGround.BarShadow.standard
@@ -84,6 +90,26 @@ struct ComposeBar: View {
                 onAttach(urls)
             }
         }
+        #if os(iOS)
+        .photosPicker(
+            isPresented: $compose.isShowingPhotoPicker,
+            selection: $photoSelection,
+            matching: .any(of: [.images, .videos])
+        )
+        .onChange(of: photoSelection) { _, items in
+            guard !items.isEmpty else { return }
+            photoSelection = []
+            Task {
+                var urls: [URL] = []
+                for item in items {
+                    if let media = try? await item.loadTransferable(type: PickedMedia.self) {
+                        urls.append(media.url)
+                    }
+                }
+                if !urls.isEmpty { onAttach(urls) }
+            }
+        }
+        #endif
         .onDrop(
             of: ComposeViewModel.dropTypes,
             isTargeted: Binding(
@@ -400,23 +426,47 @@ private struct ComposeBarActions: View {
         .accessibilityLabel("Record a voice message")
     }
 
+    @ViewBuilder
+    private var attachMenuItems: some View {
+        Button("Attach File…", systemImage: "paperclip") {
+            compose.isShowingFilePicker = true
+        }
+        Button("Create Poll…", systemImage: "chart.bar") {
+            compose.isShowingPollComposer = true
+        }
+    }
+
+    private var attachLabel: some View {
+        Image(systemName: "paperclip")
+            .font(.system(size: 15, weight: .regular))
+            .frame(width: 36, height: 36)
+            .contentShape(Circle())
+    }
+
     var body: some View {
-        // A click attaches a file, as before; the menu holds what else can
-        // go into a message.
-        Menu {
-            Button("Attach File…", systemImage: "paperclip") {
+        Group {
+            #if os(iOS)
+            // A tap opens the menu: a touch screen has no right click to
+            // find it by, and the photo library comes first there.
+            Menu {
+                Button("Photo Library", systemImage: "photo.on.rectangle") {
+                    compose.isShowingPhotoPicker = true
+                }
+                attachMenuItems
+            } label: {
+                attachLabel
+            }
+            #else
+            // A click attaches a file, as before; the menu holds what else
+            // can go into a message.
+            Menu {
+                attachMenuItems
+            } label: {
+                attachLabel
+            } primaryAction: {
                 compose.isShowingFilePicker = true
             }
-            Button("Create Poll…", systemImage: "chart.bar") {
-                compose.isShowingPollComposer = true
-            }
-        } label: {
-            Image(systemName: "paperclip")
-                .font(.system(size: 15, weight: .regular))
-                .frame(width: 36, height: 36)
-                .contentShape(Circle())
-        } primaryAction: {
-            compose.isShowingFilePicker = true
+            #endif
         }
         .menuStyle(.button)
         .buttonStyle(.plain)

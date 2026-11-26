@@ -64,6 +64,9 @@ final class ComposeViewModel {
     /// Whether the file picker sheet is presented.
     var isShowingFilePicker = false
 
+    /// Whether the photo library picker is shown (iOS).
+    var isShowingPhotoPicker = false
+
     /// Whether the poll composer sheet is up.
     var isShowingPollComposer = false
 
