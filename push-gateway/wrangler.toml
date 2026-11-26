@@ -1,0 +1,18 @@
+# Plic's Matrix push gateway: receives notifications from homeservers and
+# hands them to Apple's push service. Deploy with `npx wrangler deploy`.
+#
+# Secrets, set with `npx wrangler secret put <NAME>` and never committed:
+#   APNS_KEY_ID        the ID of the APNs authentication key (.p8)
+#   APNS_PRIVATE_KEY   the .p8 key's contents, PEM included
+name = "plic-push"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+APNS_TEAM_ID = "7SM2WF75M4"
+APNS_TOPIC = "im.plic"
+
+[observability]
+enabled = true
