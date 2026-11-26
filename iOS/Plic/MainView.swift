@@ -27,6 +27,7 @@ struct MainView: View {
     @Environment(\.errorReporter) private var errorReporter
     @Environment(AppActions.self) private var appActions
     @Environment(\.callManager) private var callManager
+    @Environment(ConversationFocus.self) private var conversationFocus
 
     @State private var selectedRoomId: String?
     @State private var selectedSpaceId: String?
@@ -56,6 +57,9 @@ struct MainView: View {
             }
         }
         .callPresentation(callManager)
+        .onChange(of: selectedRoomId, initial: true) { _, roomId in
+            conversationFocus.roomId = roomId
+        }
         .onChange(of: selectedRoomId) { oldRoomId, _ in
             openThread = nil
             if let oldRoomId {

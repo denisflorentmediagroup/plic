@@ -15,6 +15,7 @@
 import RelayInterface
 import RelayKit
 import SwiftUI
+import UserNotifications
 
 @main
 struct PlicApp: App {
@@ -24,6 +25,9 @@ struct PlicApp: App {
     /// Held here so voice-message playback outlives every timeline rebuild.
     @State private var audioPlayback = AudioPlaybackCoordinator()
     @State private var callManager = CallManager()
+    @State private var notifications = NotificationCoordinator()
+    @State private var conversationFocus = ConversationFocus()
+    @AppStorage(NotificationPreview.key) private var notificationPreview = NotificationPreview.standard
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -42,15 +46,66 @@ struct PlicApp: App {
                 .environment(\.composeDraftStore, composeDraftStore)
                 .environment(\.callManager, callManager)
                 .environment(appActions)
+                .environment(conversationFocus)
                 .onChange(of: matrixService.authState) { _, state in
                     if state == .loggedOut {
                         composeDraftStore.removeAll()
                         RoomBehaviorStore.shared.removeAll()
+                        notifications.clearForSignOut()
                     }
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { takePendingShare() }
                 }
+                .task {
+                    await notifications.start(
+                        matrixService: matrixService,
+                        appActions: appActions,
+                        focus: conversationFocus,
+                        callManager: callManager
+                    )
+                }
+                .onChange(of: badgeCount, initial: true) { _, count in
+                    UNUserNotificationCenter.current().setBadgeCount(Int(count))
+                }
+                // Joining a call, or opening its room, answers the ring.
+                .onChange(of: callManager.hasActiveCall) { _, active in
+                    if active { CallRinger.shared.stop() }
+                }
+                .onChange(of: conversationFocus.roomId) {
+                    CallRinger.shared.stop()
+                }
+                .onChange(of: matrixService.pendingVerificationRequest?.id) { _, id in
+                    if id != nil, let request = matrixService.pendingVerificationRequest {
+                        notifications.announceVerification(fromDevice: request.deviceId, flowId: request.flowId)
+                    }
+                }
+                // With previews turned off, the system's share suggestions
+                // must not learn conversation names either.
+                .onChange(of: notificationPreview, initial: true) {
+                    matrixService.allowsShareSuggestions = notificationPreview != .nothing
+                }
+        }
+    }
+
+    /// The icon badge: every room's unread count that its notification mode
+    /// lets through, as the Mac counts its Dock badge.
+    private var badgeCount: UInt {
+        matrixService.rooms.reduce(0 as UInt) { total, room in
+            let mode: DefaultNotificationMode = switch room.notificationMode {
+            case .mute: .mute
+            case .mentionsAndKeywordsOnly: .mentionsAndKeywordsOnly
+            case .allMessages: .allMessages
+            case nil:
+                room.isDirect
+                    ? matrixService.defaultDirectNotificationMode
+                    : matrixService.defaultGroupNotificationMode
+            }
+            return switch mode {
+            case .mute: total
+            case .mentionsAndKeywordsOnly: total + room.highlightCount
+            case .allMessages: total + room.notificationCount
+            }
         }
     }
 
