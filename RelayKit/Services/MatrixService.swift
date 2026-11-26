@@ -13,6 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import AuthenticationServices
 import CoreGraphics
 import Foundation
 import RelayInterface
@@ -285,6 +286,11 @@ public final class MatrixService: MatrixServiceProtocol {
             authState = .loggedIn(userId: userId)
         } catch is KeychainUnavailableError {
             authState = .keychainUnavailable
+        } catch let error as NSError
+            where error.domain == ASWebAuthenticationSessionErrorDomain
+            && error.code == ASWebAuthenticationSessionError.canceledLogin.rawValue {
+            // Closing the browser sheet is a choice, not a failure.
+            authState = .loggedOut
         } catch {
             authState = .error(error.localizedDescription)
         }

@@ -26,11 +26,18 @@ struct ContentView: View {
                 ProgressView("Loading…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .task { await matrixService.restoreSession() }
-            case .loggedOut:
+            case .loggedOut, .loggingIn, .error:
+                // One login view across the attempt, so a failed or
+                // cancelled sign-in returns to the page it started from
+                // instead of the welcome page.
                 LoginView()
-            case .loggingIn:
-                ProgressView("Signing in…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay {
+                        if matrixService.authState == .loggingIn {
+                            ProgressView("Signing in…")
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(.background)
+                        }
+                    }
             case .loggedIn:
                 switch matrixService.syncState {
                 case .idle:
@@ -55,8 +62,6 @@ struct ContentView: View {
                 LocalDataUnreadableView(userId: userId)
             case .keychainUnavailable:
                 KeychainUnavailableView()
-            case .error:
-                LoginView()
             }
         }
         .relayErrorAlert()
