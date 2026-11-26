@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import AppKit
+import CoreGraphics
 import CryptoKit
 import Foundation
 import os
@@ -35,12 +35,12 @@ private let logger = Logger(subsystem: "RelayKit", category: "Media")
 /// (the "thundering herd" problem that occurs during room switches and fast scrolling).
 @MainActor
 final class MediaService {
-    private let avatarCache = NSCache<NSString, NSImage>()
+    private let avatarCache = NSCache<NSString, PlatformImage>()
     private let mediaCache = NSCache<NSString, NSData>()
 
     /// In-flight avatar download tasks keyed by cache key, used to deduplicate
     /// concurrent requests for the same thumbnail.
-    private var avatarInflight: [String: Task<NSImage?, Never>] = [:]
+    private var avatarInflight: [String: Task<PlatformImage?, Never>] = [:]
 
     /// In-flight media download tasks keyed by cache key.
     private var mediaInflight: [String: Task<Data?, Never>] = [:]
@@ -118,7 +118,7 @@ final class MediaService {
     ///   - size: The desired display size in points (the actual download is at 2x scale).
     ///   - client: The authenticated client proxy.
     /// - Returns: The thumbnail image, or `nil` if the download failed.
-    func avatarThumbnail(mxcURL: String, size: CGFloat, client: any ClientProxyProtocol) async -> NSImage? {
+    func avatarThumbnail(mxcURL: String, size: CGFloat, client: any ClientProxyProtocol) async -> PlatformImage? {
         let scale = 2.0
         // swiftlint:disable:next identifier_name
         let px = UInt64(size * scale)
@@ -143,7 +143,7 @@ final class MediaService {
         }
 
         // 3. Start a new download task (covers disk check + network).
-        let task = Task<NSImage?, Never> { [weak self] in
+        let task = Task<PlatformImage?, Never> { [weak self] in
             guard let self else { return nil }
 
             let state = PerformanceSignposts.media.beginInterval(

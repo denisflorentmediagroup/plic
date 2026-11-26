@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import AppKit
+import CoreGraphics
+import Foundation
 import ImageIO
 
 /// Decodes received images at the size they are shown, never at the size the
@@ -32,7 +33,7 @@ public enum ImageDecoding {
 
     /// The image, scaled so its longest side is at most `maxPixelSize`, with
     /// its orientation applied. `nil` if the data is not an image.
-    public static func thumbnail(from data: Data, maxPixelSize: CGFloat) -> NSImage? {
+    public static func thumbnail(from data: Data, maxPixelSize: CGFloat) -> PlatformImage? {
         guard let source = CGImageSourceCreateWithData(
             data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary
         ) else { return nil }
@@ -45,7 +46,11 @@ public enum ImageDecoding {
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             return nil
         }
-        return NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
+        #if os(macOS)
+        return PlatformImage(cgImage: image, size: CGSize(width: image.width, height: image.height))
+        #else
+        return PlatformImage(cgImage: image)
+        #endif
     }
 
     /// Width and height in pixels, read from the header without decoding.

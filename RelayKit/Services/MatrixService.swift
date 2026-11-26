@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import AppKit
+import CoreGraphics
 import Foundation
 import RelayInterface
 import Synchronization
@@ -1380,7 +1380,7 @@ public final class MatrixService: MatrixServiceProtocol {
 
     // MARK: - Media
 
-    public func avatarThumbnail(mxcURL: String, size: CGFloat) async -> NSImage? {
+    public func avatarThumbnail(mxcURL: String, size: CGFloat) async -> PlatformImage? {
         guard let client = currentClient else { return nil }
         return await media.avatarThumbnail(mxcURL: mxcURL, size: size, client: client)
     }

@@ -17,7 +17,7 @@ import PackageDescription
 
 let package = Package(
     name: "RelayInterface",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS(.v15), .iOS("26.0")],
     products: [
         .library(name: "RelayInterface", targets: ["RelayInterface"])
     ],

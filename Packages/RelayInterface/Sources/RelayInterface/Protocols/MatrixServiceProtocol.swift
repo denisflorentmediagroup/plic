@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import AppKit
+import CoreGraphics
 import SwiftUI
 
 // MARK: - Shared Enums
@@ -232,7 +232,7 @@ public protocol MatrixServiceProtocol: AnyObject, Observable {
     ///   - mxcURL: The `mxc://` URL of the media.
     ///   - size: The desired display size in points (the actual download is at 2x scale).
     /// - Returns: The thumbnail image, or `nil` if the download failed.
-    func avatarThumbnail(mxcURL: String, size: CGFloat) async -> NSImage?
+    func avatarThumbnail(mxcURL: String, size: CGFloat) async -> PlatformImage?
 
     /// Creates (or returns a cached) view model for displaying a room's message timeline.
     ///
@@ -975,7 +975,7 @@ private final class PlaceholderMatrixService: MatrixServiceProtocol {
     func clearLocalData() async {}
     func startSyncIfNeeded() {}
     func userId() -> String? { nil }
-    func avatarThumbnail(mxcURL: String, size: CGFloat) async -> NSImage? { nil }
+    func avatarThumbnail(mxcURL: String, size: CGFloat) async -> PlatformImage? { nil }
     func makeTimelineViewModel(roomId: String) -> (any TimelineViewModelProtocol)? { nil }
     func makeThreadTimelineViewModel(roomId: String) -> (any TimelineViewModelProtocol)? { nil }
     func suspendTimeline(roomId: String) {}

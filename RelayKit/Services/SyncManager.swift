@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import Foundation
 import RelayInterface
 /// Manages the Matrix sync service lifecycle using a unified state machine.
@@ -309,9 +313,18 @@ final class SyncManager {
         }
 
         // --- Producer 2: System sleep/wake ---
+        // On iOS the nearest thing is the app leaving and regaining the
+        // foreground: the system suspends a background app, so the sync
+        // service is torn down as it is for a sleeping Mac.
+        #if os(macOS)
         let workspace = NSWorkspace.shared.notificationCenter
         let sleepName = NSWorkspace.willSleepNotification
         let wakeName = NSWorkspace.didWakeNotification
+        #else
+        let workspace = NotificationCenter.default
+        let sleepName = UIApplication.didEnterBackgroundNotification
+        let wakeName = UIApplication.willEnterForegroundNotification
+        #endif
 
         nonisolated(unsafe) let sleepObserver = workspace.addObserver(
             forName: sleepName, object: nil, queue: .main

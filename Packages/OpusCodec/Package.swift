@@ -25,7 +25,7 @@ import PackageDescription
 // are Ogg/Opus by MSC3245, so Plic has to encode them itself.
 let package = Package(
     name: "OpusCodec",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS(.v15), .iOS("26.0")],
     products: [
         .library(name: "OpusCodec", targets: ["OpusCodec"])
     ],
