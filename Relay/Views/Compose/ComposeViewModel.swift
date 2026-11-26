@@ -262,7 +262,7 @@ final class ComposeViewModel {
             if url.path().hasPrefix(tempDir.path()) {
                 let thumbnail = generateThumbnail(for: url)
                 let staged = StagedAttachment(
-                    url: url, filename: url.lastPathComponent, thumbnail: thumbnail
+                    url: url, filename: url.stagedFileOriginalName, thumbnail: thumbnail
                 )
                 attachments.append(staged)
                 continue
@@ -398,7 +398,7 @@ final class ComposeViewModel {
                 let thumbnail = self.generateThumbnail(for: tempURL)
                 let staged = StagedAttachment(
                     url: tempURL,
-                    filename: tempURL.lastPathComponent,
+                    filename: tempURL.stagedFileOriginalName,
                     thumbnail: thumbnail
                 )
                 self.attachments.append(staged)

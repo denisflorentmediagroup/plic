@@ -560,26 +560,18 @@ final class TimelineViewModel: TimelineViewModelProtocol {
 
     }
 
-    /// The name the room sees for a staged file. Staged copies are named
-    /// `<UUID>-<original name>` so they cannot collide in the temporary
-    /// folder; the prefix is the sender's bookkeeping, not the file's name.
-    nonisolated static func sentFilename(for url: URL) -> String {
-        let name = url.lastPathComponent
-        let prefixLength = 36
-        guard name.count > prefixLength + 1,
-              UUID(uuidString: String(name.prefix(prefixLength))) != nil,
-              name.dropFirst(prefixLength).first == "-"
-        else { return name }
-        return String(name.dropFirst(prefixLength + 1))
-    }
-
     // swiftlint:disable:next function_body_length
     func sendAttachment(url: URL, caption: String? = nil, inReplyTo: String? = nil) async {
         // The staged copy is a plaintext file: gone whichever way this ends.
         defer { try? FileManager.default.removeItem(at: url) }
         guard let sdkTimeline else { return }
 
-        let filename = Self.sentFilename(for: url)
+        let filename = url.stagedFileOriginalName
+        // The SDK reads movies and audio from disk and names them after the
+        // path, so those go out from a folder of their own, under the file's
+        // own name. It lives until the upload below has finished.
+        let uploadFolder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: uploadFolder) }
         let utType = UTType(filenameExtension: url.pathExtension) ?? .data
         let mime = utType.preferredMIMEType
 
@@ -635,10 +627,28 @@ final class TimelineViewModel: TimelineViewModelProtocol {
                     )
                 )
             } else if utType.conforms(to: .movie) || utType.conforms(to: .video) {
-                let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
+                try FileManager.default.createDirectory(at: uploadFolder, withIntermediateDirectories: true)
+                let videoURL = uploadFolder.appending(path: filename)
+                if await videoHasLocation(url) {
+                    do {
+                        try await exportVideoRemovingLocation(from: url, to: videoURL)
+                    } catch {
+                        let reason = "Its location could not be removed, so it was not sent."
+                        activityLog?.log(
+                            category: .timeline, severity: .error, source: "TimelineViewModel",
+                            summary: "Refused to send \(filename) with its location in \(roomLabel)",
+                            detail: error.localizedDescription, roomId: roomId
+                        )
+                        errorReporter.report(.attachmentSendFailed(filename: filename, reason: reason))
+                        return
+                    }
+                } else {
+                    try FileManager.default.moveItem(at: url, to: videoURL)
+                }
+                let attrs = try? FileManager.default.attributesOfItem(atPath: videoURL.path)
                 let fileSize = UInt64((attrs?[.size] as? UInt64) ?? 0)
 
-                let asset = AVURLAsset(url: url)
+                let asset = AVURLAsset(url: videoURL)
                 let videoWidth: UInt64
                 let videoHeight: UInt64
                 if let track = try? await asset.loadTracks(withMediaType: .video).first {
@@ -663,7 +673,7 @@ final class TimelineViewModel: TimelineViewModelProtocol {
                 }
 
                 let params = UploadParameters(
-                    source: .file(filename: url.path),
+                    source: .file(filename: videoURL.path),
                     caption: caption,
                     formattedCaption: formattedCaption.map { .init(format: .html, body: $0) },
                     mentions: nil,
@@ -679,15 +689,18 @@ final class TimelineViewModel: TimelineViewModelProtocol {
                     )
                 )
             } else if utType.conforms(to: .audio) {
-                let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
+                try FileManager.default.createDirectory(at: uploadFolder, withIntermediateDirectories: true)
+                let audioURL = uploadFolder.appending(path: filename)
+                try FileManager.default.moveItem(at: url, to: audioURL)
+                let attrs = try? FileManager.default.attributesOfItem(atPath: audioURL.path)
                 let fileSize = UInt64((attrs?[.size] as? UInt64) ?? 0)
 
-                let asset = AVURLAsset(url: url)
+                let asset = AVURLAsset(url: audioURL)
                 let cmDuration = try? await asset.load(.duration)
                 let duration = cmDuration.map { CMTimeGetSeconds($0) } ?? 0
 
                 let params = UploadParameters(
-                    source: .file(filename: url.path),
+                    source: .file(filename: audioURL.path),
                     caption: caption,
                     formattedCaption: formattedCaption.map { .init(format: .html, body: $0) },
                     mentions: nil,

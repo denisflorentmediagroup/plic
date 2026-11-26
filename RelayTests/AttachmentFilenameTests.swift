@@ -13,7 +13,7 @@
 // limitations under the License.
 
 import Foundation
-@testable import RelayKit
+import RelayInterface
 import Testing
 
 /// Pins that a file reaches the room under its own name, not the name of its
@@ -25,13 +25,13 @@ struct AttachmentFilenameTests {
     }
 
     @Test func stagingPrefixIsDropped() {
-        #expect(TimelineViewModel.sentFilename(for: staged("IMG_0111.jpeg")) == "IMG_0111.jpeg")
-        #expect(TimelineViewModel.sentFilename(for: staged("Pasted Image.png")) == "Pasted Image.png")
+        #expect(staged("IMG_0111.jpeg").stagedFileOriginalName == "IMG_0111.jpeg")
+        #expect(staged("Pasted Image.png").stagedFileOriginalName == "Pasted Image.png")
     }
 
     @Test func ordinaryNamesAreKept() {
-        #expect(TimelineViewModel.sentFilename(for: URL(filePath: "/tmp/report.pdf")) == "report.pdf")
-        #expect(TimelineViewModel.sentFilename(for: URL(filePath: "/tmp/not-a-uuid-at-all-but-long-enough-name.txt"))
+        #expect(URL(filePath: "/tmp/report.pdf").stagedFileOriginalName == "report.pdf")
+        #expect(URL(filePath: "/tmp/not-a-uuid-at-all-but-long-enough-name.txt").stagedFileOriginalName
             == "not-a-uuid-at-all-but-long-enough-name.txt")
     }
 }
