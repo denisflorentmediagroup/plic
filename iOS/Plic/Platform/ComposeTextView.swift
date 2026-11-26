@@ -316,20 +316,12 @@ final class ComposeInputTextView: UITextView {
     static let maximumVisibleLines: CGFloat = 6
 
     var placeholder: String? {
-        didSet { placeholderLabel.text = placeholder }
+        didSet { setNeedsDisplay() }
     }
-
-    private let placeholderLabel: UILabel = {
-        let label = UILabel()
-        label.textColor = .secondaryLabel
-        label.isUserInteractionEnabled = false
-        label.translatesAutoresizingMaskIntoConstraints = false
-        return label
-    }()
 
     override init(frame: CGRect, textContainer: NSTextContainer?) {
         super.init(frame: frame, textContainer: textContainer)
-        addPlaceholder()
+        contentMode = .redraw
     }
 
     @available(*, unavailable)
@@ -337,20 +329,24 @@ final class ComposeInputTextView: UITextView {
         fatalError("init(coder:) is not used")
     }
 
-    private func addPlaceholder() {
-        addSubview(placeholderLabel)
-        NSLayoutConstraint.activate([
-            placeholderLabel.leadingAnchor.constraint(equalTo: frameLayoutGuide.leadingAnchor, constant: 12),
-            placeholderLabel.topAnchor.constraint(equalTo: frameLayoutGuide.topAnchor, constant: 10),
-        ])
-    }
-
-    override var font: UIFont? {
-        didSet { placeholderLabel.font = font }
-    }
-
     func updatePlaceholder() {
-        placeholderLabel.isHidden = !text.isEmpty
+        setNeedsDisplay()
+    }
+
+    /// Draws the placeholder where the first line of text starts, so the
+    /// caret sits on it.
+    override func draw(_ rect: CGRect) {
+        super.draw(rect)
+        guard text.isEmpty, let placeholder else { return }
+        let leading = textContainerInset.left + textContainer.lineFragmentPadding
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font ?? MessageTextScale.baseFont,
+            .foregroundColor: UIColor.secondaryLabel,
+        ]
+        (placeholder as NSString).draw(
+            at: CGPoint(x: leading, y: textContainerInset.top),
+            withAttributes: attributes
+        )
     }
 
     /// The height that shows the text, clamped between one line and the maximum.
@@ -365,12 +361,6 @@ final class ComposeInputTextView: UITextView {
         let scrolls = needed > maximum
         if isScrollEnabled != scrolls { isScrollEnabled = scrolls }
         return height
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        bringSubviewToFront(placeholderLabel)
-        updatePlaceholder()
     }
 
     // MARK: Hardware keys
