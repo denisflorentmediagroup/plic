@@ -26,6 +26,7 @@ struct MainView: View {
     @Environment(\.matrixService) private var matrixService
     @Environment(\.errorReporter) private var errorReporter
     @Environment(AppActions.self) private var appActions
+    @Environment(\.callManager) private var callManager
 
     @State private var selectedRoomId: String?
     @State private var selectedSpaceId: String?
@@ -54,6 +55,7 @@ struct MainView: View {
                 conversation
             }
         }
+        .callPresentation(callManager)
         .onChange(of: selectedRoomId) { oldRoomId, _ in
             openThread = nil
             if let oldRoomId {
@@ -162,6 +164,9 @@ struct MainView: View {
             .navigationTitle(summary.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    CallMenu(roomId: selectedRoomId, hasOngoingCall: summary.hasRoomCall)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Room Info", systemImage: "info.circle") {
                         roomInfo = RoomInfoSelection(roomId: selectedRoomId, profile: nil)

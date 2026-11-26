@@ -51,6 +51,13 @@ extension Image {
     }
 }
 
+extension Color {
+    /// AppKit's initializer name for a platform color.
+    init(nsColor: UIColor) {
+        self.init(uiColor: nsColor)
+    }
+}
+
 typealias NSEdgeInsets = UIEdgeInsets
 
 /// The Mac timeline's table renderer is not used on iOS, which always draws

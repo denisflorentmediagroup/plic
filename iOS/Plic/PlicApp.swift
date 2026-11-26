@@ -23,6 +23,7 @@ struct PlicApp: App {
     @State private var composeDraftStore = ComposeDraftStore()
     /// Held here so voice-message playback outlives every timeline rebuild.
     @State private var audioPlayback = AudioPlaybackCoordinator()
+    @State private var callManager = CallManager()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -39,6 +40,7 @@ struct PlicApp: App {
                 .environment(\.activityLog, matrixService.activityLog)
                 .environment(\.audioPlayback, audioPlayback)
                 .environment(\.composeDraftStore, composeDraftStore)
+                .environment(\.callManager, callManager)
                 .environment(appActions)
                 .onChange(of: matrixService.authState) { _, state in
                     if state == .loggedOut {

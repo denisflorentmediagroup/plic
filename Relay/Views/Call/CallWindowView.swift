@@ -62,6 +62,7 @@ extension EnvironmentValues {
     }
 }
 
+#if os(macOS)
 /// Hosts the ``CallView`` inside the dedicated call window.
 ///
 /// This view reads the shared ``CallManager`` from the environment and
@@ -121,3 +122,4 @@ private struct WindowStyler: NSViewRepresentable {
         }
     }
 }
+#endif

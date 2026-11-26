@@ -67,7 +67,6 @@ targets:
           - "Views/Timeline/TimelineTableView.swift"
           - "Views/Timeline/TimelineTableViewRepresentable.swift"
           - "Views/Timeline/PreviewTimeline.swift"
-          - "Views/Call/**"
           - "Views/Settings/SettingsView.swift"
           - "Views/ActivityLog/**"
           - "Utilities/LiquidGlass.swift"
@@ -119,6 +118,9 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: true
+        # A call keeps its audio when the screen locks or another app comes up.
+        UIBackgroundModes:
+          - audio
         NSCameraUsageDescription: "Plic uses the camera for video calls and to take photos you send."
         NSMicrophoneUsageDescription: "Plic uses the microphone for calls and voice messages."
         NSPhotoLibraryUsageDescription: "Plic opens your photo library only to send the pictures you choose."
