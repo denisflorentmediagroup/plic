@@ -199,9 +199,18 @@ struct TimelineLazyVStackView: View {
             return ScrollMetrics(
                 nearBottom: distanceFromContent < 100,
                 nearTop: geometry.contentOffset.y < 600,
-                nearEnd: distanceFromContent < 50
+                nearEnd: distanceFromContent < 50,
+                bottomInset: geometry.contentInsets.bottom.rounded()
             )
         } action: { old, new in
+            // The bottom inset (safe area plus compose bar) can arrive after
+            // the initial offset was set — on iOS it lands at the end of the
+            // navigation push. The offset does not follow an inset change,
+            // so the last messages would sit hidden under the compose bar.
+            if new.bottomInset > old.bottomInset, isNearBottomLatched, !isUserScrolling {
+                scrollPosition.scrollTo(edge: .bottom)
+            }
+
             // Sticky-bottom latch: when the raw geometry says "near
             // bottom", latch on. Only unlatch when the *user* actively
             // scrolls away (not content-growth geometry shifts).
@@ -319,6 +328,9 @@ private struct ScrollMetrics: Equatable {
     /// Whether the scroll position is within 50pt of the content end
     /// (forward-pagination zone).
     var nearEnd: Bool
+    /// The bottom content inset, rounded to whole points. It changes only
+    /// when the safe area or the compose bar does.
+    var bottomInset: CGFloat
 }
 
 // MARK: - Swipe Scroll Handler
