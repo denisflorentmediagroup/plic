@@ -210,7 +210,7 @@ struct MessageView: View {
             // context-menu picker against the bubble, not the whole row.
             onBubbleFrameChange?(newFrame)
         }
-        .onLongPressGesture {
+        .onLongPressOnMac {
             presentReactionPickerForBubble()
         }
     }

@@ -40,6 +40,9 @@ struct ComposeTextView: NSViewRepresentable {
     /// Set by the representable on creation; the owner can call this closure to
     /// insert plain text at the caret, replacing any selection.
     @Binding var insertTextHandler: ((String) -> Void)?
+    /// Set by the representable on creation; the owner can call this closure
+    /// to give the field keyboard focus.
+    @Binding var focusHandler: (() -> Void)?
     var onSubmit: () -> Void
     var onCancel: (() -> Void)?
     var onHeightChange: ((CGFloat) -> Void)?
@@ -107,6 +110,10 @@ struct ComposeTextView: NSViewRepresentable {
         self.insertTextHandler = { [weak coordinator] text in
             coordinator?.insertText(text)
         }
+        self.focusHandler = { [weak coordinator] in
+            guard let textView = coordinator?.textView else { return }
+            textView.window?.makeFirstResponder(textView)
+        }
         // cachedHeight's stored-property default is seeded at the unscaled
         // system font size; recompute it now that `font` is set to the
         // persisted zoom scale so a launch at a non-default zoom doesn't
@@ -150,6 +157,10 @@ struct ComposeTextView: NSViewRepresentable {
         }
         self.insertTextHandler = { [weak coordinator] text in
             coordinator?.insertText(text)
+        }
+        self.focusHandler = { [weak coordinator] in
+            guard let textView = coordinator?.textView else { return }
+            textView.window?.makeFirstResponder(textView)
         }
 
         guard let textView = scrollView.linkedTextView else { return }

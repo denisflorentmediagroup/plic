@@ -30,6 +30,7 @@ struct ComposeTextView: UIViewRepresentable {
     @Binding var mentionQuery: String?
     @Binding var insertMentionHandler: ((_ userId: String, _ displayName: String) -> Void)?
     @Binding var insertTextHandler: ((String) -> Void)?
+    @Binding var focusHandler: (() -> Void)?
     var onSubmit: () -> Void
     var onCancel: (() -> Void)?
     var onHeightChange: ((CGFloat) -> Void)?
@@ -64,6 +65,9 @@ struct ComposeTextView: UIViewRepresentable {
         self.insertTextHandler = { [weak coordinator] text in
             coordinator?.insertText(text)
         }
+        self.focusHandler = { [weak coordinator] in
+            coordinator?.textView?.becomeFirstResponder()
+        }
         return textView
     }
 
@@ -75,6 +79,9 @@ struct ComposeTextView: UIViewRepresentable {
         }
         self.insertTextHandler = { [weak coordinator] text in
             coordinator?.insertText(text)
+        }
+        self.focusHandler = { [weak coordinator] in
+            coordinator?.textView?.becomeFirstResponder()
         }
 
         guard !coordinator.didPushTextChange else {

@@ -196,10 +196,41 @@ struct TimelineRowView: View, Equatable {
 
     @ViewBuilder
     private var contextMenu: some View {
-        ForEach(TimelineMessageContextMenu.entries(for: message, permissions: actions.permissions, inThread: actions.inThread).enumerated(), id: \.offset) { _, entry in
+        let entries = TimelineMessageContextMenu.entries(for: message, permissions: actions.permissions, inThread: actions.inThread)
+        #if os(iOS)
+        if entries.contains(.addReaction) {
+            quickReactions
+        }
+        ForEach(entries.filter { $0 != .addReaction }.enumerated(), id: \.offset) { _, entry in
             contextMenuEntry(entry)
         }
+        #else
+        ForEach(entries.enumerated(), id: \.offset) { _, entry in
+            contextMenuEntry(entry)
+        }
+        #endif
     }
+
+    #if os(iOS)
+    /// The most used reactions as a row at the top of the menu, the way
+    /// Messages offers its tapbacks, with the full picker one tap further.
+    private var quickReactions: some View {
+        ControlGroup {
+            ForEach(RecentEmojiStore.shared.recentEmoji.prefix(5), id: \.self) { emoji in
+                Button(emoji) {
+                    RecentEmojiStore.shared.recordUsage(emoji)
+                    actions.toggleReaction(message.eventID, emoji)
+                }
+            }
+            Button("More Reactions", systemImage: "face.smiling") {
+                actions.presentReactionPicker(message.eventID, lastBubbleFrame, message.isOutgoing)
+            }
+        }
+        .controlGroupStyle(.palette)
+        // A palette keeps the menu open after a pick; a reaction is final.
+        .menuActionDismissBehavior(.enabled)
+    }
+    #endif
 
     @ViewBuilder
     private func contextMenuEntry(_ entry: TimelineMessageContextMenuEntry) -> some View {

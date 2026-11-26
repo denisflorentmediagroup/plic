@@ -96,6 +96,11 @@ final class ComposeViewModel {
     @ObservationIgnored
     var insertTextHandler: ((String) -> Void)?
 
+    /// Closure set by ``ComposeTextView`` to give the field keyboard focus,
+    /// used when a reply or an edit starts from the timeline.
+    @ObservationIgnored
+    var focusHandler: (() -> Void)?
+
     // MARK: - Supported Types
 
     /// UTTypes accepted by the file picker and drop target.

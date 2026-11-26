@@ -279,6 +279,7 @@ private struct ComposeBarContent: View {
                 mentionQuery: $compose.mentionQuery,
                 insertMentionHandler: $compose.insertMentionHandler,
                 insertTextHandler: $compose.insertTextHandler,
+                focusHandler: $compose.focusHandler,
                 onSubmit: {
                     if compose.hasContent {
                         Task { await onSend() }
@@ -307,6 +308,13 @@ private struct ComposeBarContent: View {
                 }
             )
             .frame(height: textViewHeight)
+            // Starting a reply or an edit means typing next.
+            .onChange(of: compose.replyingTo?.eventID) { _, eventID in
+                if eventID != nil { compose.focusHandler?() }
+            }
+            .onChange(of: compose.editingMessage?.eventID) { _, eventID in
+                if eventID != nil { compose.focusHandler?() }
+            }
             // Snapping between line counts reads as a glitch. A spring with no
             // bounce settles quickly without drawing attention to itself —
             // Signal animates the same transition with the same shape.

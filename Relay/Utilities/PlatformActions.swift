@@ -175,6 +175,17 @@ extension View {
         self
         #endif
     }
+
+    /// A long press that acts on the Mac only. On iOS a long press belongs to
+    /// the context menu, which a gesture of its own would swallow.
+    @ViewBuilder
+    func onLongPressOnMac(perform action: @escaping () -> Void) -> some View {
+        #if os(macOS)
+        onLongPressGesture(perform: action)
+        #else
+        self
+        #endif
+    }
 }
 
 extension NSFont {
