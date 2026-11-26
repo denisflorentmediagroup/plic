@@ -655,8 +655,17 @@ private final class RoomEntry: Identifiable {
         }
         let preview = Self.extractPreview(from: latest)
 
+        // The event carries the sender's profile only once the SDK has
+        // resolved it; until then the author is the bare user ID. The
+        // room's own member state usually already knows the name.
+        var author = eventInfo?.author
+        if let senderId = eventInfo?.senderId, author == senderId,
+           let name = try? await room.memberDisplayName(userId: senderId), !name.isEmpty {
+            author = name
+        }
+
         // Update message preview for the room list.
-        summary.lastAuthor = eventInfo?.author
+        summary.lastAuthor = author
         summary.lastMessage = preview.text
         summary.lastMessageTimestamp = preview.date
         onInfoUpdated?()
@@ -706,7 +715,7 @@ private final class RoomEntry: Identifiable {
         onNotificationEvent?(RoomNotificationEvent(
             roomId: roomId,
             roomName: roomName,
-            messageAuthor: eventInfo.author,
+            messageAuthor: author,
             messageBody: eventInfo.body,
             isMention: isMention,
             isDirect: isDirect,
