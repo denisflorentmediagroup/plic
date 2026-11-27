@@ -34,7 +34,7 @@ final class ConversationFocus {
 /// With the app closed, the homeserver's push notifications take over
 /// (see ``PushRegistration``).
 @Observable
-final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate {
+final class NotificationCoordinator: NSObject, @preconcurrency UNUserNotificationCenterDelegate {
     nonisolated static let verificationCategory = "VERIFICATION_REQUEST"
     nonisolated static let acceptAction = "ACCEPT_VERIFICATION"
     nonisolated static let roomMessageCategory = "ROOM_MESSAGE"
@@ -193,10 +193,13 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
 
     // MARK: - UNUserNotificationCenterDelegate
 
+    // Both on the main actor: iOS requires its completion on the main
+    // thread, and answering from another one ends the app.
+
     /// In the foreground too; a passive banner, for the room on screen,
     /// only plays its sound. A pushed message is left out: the app, running,
     /// has posted its own banner for it.
-    nonisolated func userNotificationCenter(
+    func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
@@ -204,7 +207,7 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         return notification.request.content.interruptionLevel == .passive ? [.sound] : [.banner, .list, .sound]
     }
 
-    nonisolated func userNotificationCenter(
+    func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
