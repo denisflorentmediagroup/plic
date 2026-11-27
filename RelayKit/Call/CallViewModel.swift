@@ -1583,7 +1583,7 @@ final class CallViewModel: CallViewModelProtocol {
             }
         }
 
-        func room(_ room: LiveKit.Room, localParticipant: LocalParticipant, didPublishTrack publication: LocalTrackPublication) {
+        func room(_ room: LiveKit.Room, participant: LocalParticipant, didPublishTrack publication: LocalTrackPublication) {
             observeDimensions(of: publication)
             let kind = Self.describe(publication.kind)
             let sid = publication.sid
