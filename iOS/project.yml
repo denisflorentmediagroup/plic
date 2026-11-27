@@ -85,6 +85,7 @@ targets:
     dependencies:
       - target: RelayKit
       - target: PlicShare
+      - target: PlicNotifications
       # The binary frameworks RelayKit links (WebRTC, the Rust bindings) are
       # embedded by the app, as in the Mac project.
       - package: LiveKit
@@ -183,3 +184,41 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).ShareExtension
         TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
+  PlicNotifications:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PlicNotifications
+      # Only what it takes to open the app's session and stores: RelayKit
+      # itself, with calls and all, would not fit the extension's memory.
+      - path: ../RelayKit/Core/AppGroup.swift
+      - path: ../RelayKit/Core/StoreLocation.swift
+      - path: ../RelayKit/Core/StoredSession.swift
+      - path: ../RelayKit/Services/KeychainService.swift
+      - path: ../Relay/Models/NotificationPreview.swift
+    dependencies:
+      - package: MatrixRustSDK
+    entitlements:
+      path: PlicNotifications/PlicNotifications.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.7SM2WF75M4.im.plic
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)group.7SM2WF75M4.im.plic
+    info:
+      path: PlicNotifications/Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    settings:
+      base:
+        PRODUCT_NAME: PlicNotifications
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).NotificationService
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+        # Called on the system's threads, not the main one.
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated

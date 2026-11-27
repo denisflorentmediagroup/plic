@@ -20,22 +20,6 @@ import Synchronization
 
 private let logger = Logger(subsystem: "im.plic", category: "Authentication")
 
-/// The persisted representation of a Matrix session, stored in the keychain.
-///
-/// Both ``AuthenticationService`` and ``KeychainSessionDelegate`` use this type
-/// to encode/decode session data, ensuring a single source of truth.
-///
-/// Marked `nonisolated` so that `Codable` conformance can be used from any
-/// isolation context (e.g. the nonisolated ``KeychainSessionDelegate``).
-nonisolated struct StoredSession: Codable, Sendable {
-    var accessToken: String
-    var refreshToken: String?
-    var userId: String
-    var deviceId: String
-    var homeserverUrl: String
-    var oauthData: String?
-}
-
 /// Outcome of an attempt to restore a previously saved session.
 ///
 /// Distinguishes "no keychain session at all" (→ login screen) from
@@ -224,43 +208,16 @@ final class AuthenticationService {
     }
 
     static var dataDirectory: URL {
-        #if DEBUG
-        let subdirectory = "Relay/matrix-data-debug"
-        #else
-        let subdirectory = "Relay/matrix-data"
-        #endif
-
-        let url = storeRoot(.applicationSupportDirectory)
-            .appendingPathComponent(subdirectory, isDirectory: true)
+        let url = StoreLocation.data
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         excludeFromBackup(url)
         return url
     }
 
     static var cacheDirectory: URL {
-        #if DEBUG
-        let subdirectory = "Relay/matrix-cache-debug"
-        #else
-        let subdirectory = "Relay/matrix-cache"
-        #endif
-
-        let url = storeRoot(.cachesDirectory)
-            .appendingPathComponent(subdirectory, isDirectory: true)
+        let url = StoreLocation.cache
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
-    }
-
-    /// Where the SDK's stores live. On iOS they sit in the app group's
-    /// container, where the notification service extension can open them to
-    /// decrypt a message; the Mac keeps them in the app's own folders.
-    private static func storeRoot(_ directory: FileManager.SearchPathDirectory) -> URL {
-        #if os(iOS)
-        if let container = AppGroup.containerURL {
-            let library = container.appending(path: "Library", directoryHint: .isDirectory)
-            return directory == .cachesDirectory ? library.appending(path: "Caches") : library.appending(path: "Application Support")
-        }
-        #endif
-        return FileManager.default.urls(for: directory, in: .userDomainMask).first!
     }
 
     /// Whether the SDK's data directory holds anything worth a key.

@@ -1,0 +1,83 @@
+// Copyright 2026 Denis Florent Media Group SRL
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import Synchronization
+import UserNotifications
+
+/// Turns the generic banner Apple delivers into the message it stands for.
+///
+/// The push carries only a room and an event ID. This opens the app's
+/// stores, fetches the event and decrypts it, then shows who wrote what, as
+/// far as the user's preview setting allows. When anything stands in the
+/// way — the device locked, the network gone, time running out — the
+/// generic banner goes out as it came: a message is never lost to an error.
+final class NotificationService: UNNotificationServiceExtension, @unchecked Sendable {
+    /// The banner being prepared, and where to hand it once it is ready.
+    private struct Pending: @unchecked Sendable {
+        let content: UNMutableNotificationContent
+        let deliver: (UNNotificationContent) -> Void
+    }
+
+    private let pending = Mutex<Pending?>(nil)
+    private let work = Mutex<Task<Void, Never>?>(nil)
+
+    override func didReceive(
+        _ request: UNNotificationRequest,
+        withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+    ) {
+        guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else {
+            contentHandler(request.content)
+            return
+        }
+        let userInfo = request.content.userInfo
+        guard let roomId = userInfo["room_id"] as? String,
+              let eventId = userInfo["event_id"] as? String else {
+            contentHandler(content)
+            return
+        }
+
+        // What the app needs to open the room, or send a reply, from the banner.
+        content.threadIdentifier = roomId
+        content.categoryIdentifier = "ROOM_MESSAGE"
+        content.userInfo["roomId"] = roomId
+        pending.withLock { $0 = Pending(content: content, deliver: contentHandler) }
+
+        let task = Task {
+            if let message = await NotificationMessage.fetch(roomId: roomId, eventId: eventId) {
+                pending.withLock { pending in
+                    guard let content = pending?.content else { return }
+                    message.apply(to: content)
+                }
+            }
+            finish()
+        }
+        work.withLock { $0 = task }
+    }
+
+    override func serviceExtensionTimeWillExpire() {
+        work.withLock { $0?.cancel() }
+        finish()
+    }
+
+    /// Hands the banner over, once: either when the message is ready or when
+    /// the system's time runs out, whichever comes first.
+    private func finish() {
+        let ready = pending.withLock { pending in
+            defer { pending = nil }
+            return pending
+        }
+        guard let ready else { return }
+        ready.deliver(ready.content)
+    }
+}

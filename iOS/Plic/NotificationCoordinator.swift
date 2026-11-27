@@ -44,6 +44,7 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
     @ObservationIgnored private weak var appActions: AppActions?
     @ObservationIgnored private weak var focus: ConversationFocus?
     @ObservationIgnored private weak var callManager: CallManager?
+    @ObservationIgnored private weak var push: PushRegistration?
 
     /// Registers the banner actions and listens to the engine's message and
     /// call events. Permission is asked once the user has signed in.
@@ -51,12 +52,14 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         matrixService: MatrixService,
         appActions: AppActions,
         focus: ConversationFocus,
-        callManager: CallManager
+        callManager: CallManager,
+        push: PushRegistration
     ) async {
         self.matrixService = matrixService
         self.appActions = appActions
         self.focus = focus
         self.callManager = callManager
+        self.push = push
 
         let center = UNUserNotificationCenter.current()
         center.delegate = self
@@ -110,6 +113,9 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         }
         guard mode != .mute else { return }
         if mode == .mentionsAndKeywordsOnly, !event.isMention { return }
+        // Out of sight, the push brings this message in; a banner from here
+        // too would show it twice.
+        if push?.deviceToken != nil, UIApplication.shared.applicationState != .active { return }
 
         let preview = UserDefaults.standard.string(forKey: NotificationPreview.key)
             .flatMap(NotificationPreview.init(rawValue:)) ?? .standard
@@ -184,12 +190,14 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
     // MARK: - UNUserNotificationCenterDelegate
 
     /// In the foreground too; a passive banner, for the room on screen,
-    /// only plays its sound.
+    /// only plays its sound. A pushed message is left out: the app, running,
+    /// has posted its own banner for it.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        notification.request.content.interruptionLevel == .passive ? [.sound] : [.banner, .list, .sound]
+        if notification.request.trigger is UNPushNotificationTrigger { return [] }
+        return notification.request.content.interruptionLevel == .passive ? [.sound] : [.banner, .list, .sound]
     }
 
     nonisolated func userNotificationCenter(

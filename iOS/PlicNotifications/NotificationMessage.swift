@@ -1,0 +1,173 @@
+// Copyright 2026 Denis Florent Media Group SRL
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import Foundation
+import MatrixRustSDK
+import OSLog
+import UserNotifications
+
+/// A message fetched and decrypted for its banner.
+struct NotificationMessage: Sendable {
+    let roomName: String
+    let senderId: String
+    var author: String?
+    let body: String?
+    let isDirect: Bool
+    let isNoisy: Bool
+
+    /// Writes the banner the user's preview setting allows. The app keeps
+    /// that setting in the app group, where this extension can read it.
+    func apply(to content: UNMutableNotificationContent) {
+        let preview = UserDefaults(suiteName: AppGroup.identifier)?
+            .string(forKey: NotificationPreview.key)
+            .flatMap(NotificationPreview.init(rawValue:)) ?? .standard
+        let banner = preview.banner(roomName: roomName, author: author, message: body, isDirect: isDirect)
+        content.title = banner.title
+        content.body = banner.body
+        if !isNoisy { content.sound = nil }
+    }
+
+    /// Opens the app's session and fetches the event, or nil when it cannot.
+    ///
+    /// Nothing here may create or change what the app owns: the store key is
+    /// only read, never minted, and a session the server refreshes is saved
+    /// back where the app looks for it.
+    static func fetch(roomId: String, eventId: String) async -> NotificationMessage? {
+        // Both are out of reach while the device is locked.
+        guard case .found(let sessionData) = KeychainService.lookUpSession(),
+              let stored = try? JSONDecoder().decode(StoredSession.self, from: sessionData),
+              case .found(let key) = KeychainService.lookUpStoreKey() else {
+            Logger(subsystem: "im.plic", category: "NotificationService").info("Session or store key out of reach")
+            return nil
+        }
+
+        do {
+            let client = try await ClientBuilder()
+                .homeserverUrl(url: stored.homeserverUrl)
+                .sqliteStore(config: SqliteStoreBuilder(
+                    dataPath: StoreLocation.data.path,
+                    cachePath: StoreLocation.cache.path
+                ).key(key: key))
+                .slidingSyncVersionBuilder(versionBuilder: .native)
+                // The app may be running too: the lock keeps the two from
+                // writing the stores, or refreshing the session, at once.
+                .crossProcessLockConfig(crossProcessLockConfig: .multiProcess(holderName: "nse"))
+                .setSessionDelegate(sessionDelegate: ExtensionSessionDelegate())
+                .userAgent(userAgent: "Plic")
+                .build()
+            try await client.restoreSession(session: stored.session)
+
+            let notifications = try await client.notificationClient(processSetup: .multipleProcesses)
+            guard case .event(let item) = try await notifications.getNotification(roomId: roomId, eventId: eventId) else {
+                return nil
+            }
+            var message = NotificationMessage(item)
+            // Some servers send no name with the notification: the room's
+            // member list has it, as the room list finds it, or failing that
+            // the sender's profile.
+            if message.author == message.senderId {
+                if let name = try? await client.getRoom(roomId: roomId)?.memberDisplayName(userId: message.senderId) {
+                    message.author = name
+                } else if let name = try? await client.getProfile(userId: message.senderId).displayName {
+                    message.author = name
+                }
+            }
+            return message
+        } catch {
+            Logger(subsystem: "im.plic", category: "NotificationService")
+                .error("Could not fetch the event: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
+    private init(_ item: NotificationItem) {
+        roomName = item.roomInfo.displayName
+        isDirect = item.roomInfo.isDirect
+        isNoisy = item.isNoisy ?? true
+        switch item.event {
+        case .invite(let sender):
+            senderId = sender
+            author = item.senderInfo.displayName ?? sender
+            body = "Invited you"
+        case .timeline(let event):
+            senderId = event.senderId()
+            author = item.senderInfo.displayName ?? senderId
+            body = (try? event.content()).flatMap(Self.body(of:))
+        }
+    }
+
+    /// The text a banner shows for an event, worded as the room list words it.
+    private static func body(of content: TimelineEventContent) -> String? {
+        guard case .messageLike(let content) = content else { return nil }
+        switch content {
+        case .roomMessage(let messageType, _):
+            return switch messageType {
+            case .text(let text): text.body
+            case .image: "Sent an image"
+            case .video: "Sent a video"
+            case .audio: "Sent audio"
+            case .file: "Sent a file"
+            case .emote(let emote): "* \(emote.body)"
+            case .notice(let notice): notice.body
+            case .location: "Shared a location"
+            case .gallery: "Sent a gallery"
+            case .other(_, let body): body
+            }
+        case .sticker: return "Sent a sticker"
+        case .poll: return "Started a poll"
+        default: return nil
+        }
+    }
+}
+
+private extension StoredSession {
+    var session: Session {
+        Session(
+            accessToken: accessToken,
+            refreshToken: refreshToken,
+            userId: userId,
+            deviceId: deviceId,
+            homeserverUrl: homeserverUrl,
+            oauthData: oauthData,
+            slidingSyncVersion: .native
+        )
+    }
+}
+
+/// Reads the session from, and saves a refreshed one to, the keychain the
+/// app shares, so a refresh made here is the one the app goes on with.
+private final class ExtensionSessionDelegate: ClientSessionDelegate {
+    struct NoSession: Error {}
+
+    func retrieveSessionFromKeychain(userId: String) throws -> Session {
+        guard let data = KeychainService.load(),
+              let stored = try? JSONDecoder().decode(StoredSession.self, from: data),
+              stored.userId == userId else { throw NoSession() }
+        return stored.session
+    }
+
+    func saveSessionInKeychain(session: Session) {
+        let stored = StoredSession(
+            accessToken: session.accessToken,
+            refreshToken: session.refreshToken,
+            userId: session.userId,
+            deviceId: session.deviceId,
+            homeserverUrl: session.homeserverUrl,
+            oauthData: session.oauthData
+        )
+        if let data = try? JSONEncoder().encode(stored) {
+            _ = KeychainService.save(data)
+        }
+    }
+}

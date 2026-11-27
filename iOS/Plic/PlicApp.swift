@@ -67,7 +67,8 @@ struct PlicApp: App {
                         matrixService: matrixService,
                         appActions: appActions,
                         focus: conversationFocus,
-                        callManager: callManager
+                        callManager: callManager,
+                        push: appDelegate.push
                     )
                 }
                 // Once both the account and Apple's device token are known,
@@ -100,6 +101,10 @@ struct PlicApp: App {
                 // must not learn conversation names either.
                 .onChange(of: notificationPreview, initial: true) {
                     matrixService.allowsShareSuggestions = notificationPreview != .nothing
+                    // The notification service extension writes the banners
+                    // of pushed messages, under the same setting.
+                    UserDefaults(suiteName: AppGroup.identifier)?
+                        .set(notificationPreview.rawValue, forKey: NotificationPreview.key)
                 }
         }
     }
