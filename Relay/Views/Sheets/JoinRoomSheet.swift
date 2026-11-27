@@ -47,7 +47,7 @@ struct JoinRoomSheet: View {
             Divider()
             formContent
         }
-        .frame(width: 420, height: 220)
+        .sheetFrame(width: 420, height: 220)
         .onAppear { isFieldFocused = true }
     }
 

@@ -207,7 +207,7 @@ private struct RecoveryKeySheet: View {
             }
         }
         .padding(20)
-        .frame(width: 460)
+        .sheetFrame(width: 460)
     }
 }
 
@@ -248,7 +248,7 @@ private struct EnterRecoveryKeySheet: View {
             }
         }
         .padding(20)
-        .frame(width: 460)
+        .sheetFrame(width: 460)
         .onAppear { isFieldFocused = true }
     }
 

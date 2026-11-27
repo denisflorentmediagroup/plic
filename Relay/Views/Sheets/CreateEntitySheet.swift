@@ -137,7 +137,7 @@ struct CreateEntitySheet: View {
             Divider()
             formContent
         }
-        .frame(width: 420, height: frameHeight)
+        .sheetFrame(width: 420, height: frameHeight)
         .onAppear { focusedField = .name }
     }
 

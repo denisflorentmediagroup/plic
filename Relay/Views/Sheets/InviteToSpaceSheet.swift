@@ -41,7 +41,7 @@ struct InviteToSpaceSheet: View {
             }
             .formStyle(.grouped)
         }
-        .frame(width: 400, height: 360)
+        .sheetFrame(width: 400, height: 360)
     }
 
     private var header: some View {

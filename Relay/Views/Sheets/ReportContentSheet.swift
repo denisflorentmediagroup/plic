@@ -54,7 +54,7 @@ struct ReportContentSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .frame(width: 420, height: 380)
+        .sheetFrame(width: 420, height: 380)
         .background(.regularMaterial)
     }
 

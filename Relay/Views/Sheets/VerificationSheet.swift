@@ -68,7 +68,7 @@ struct VerificationSheet: View {
                 )
             }
         }
-        .frame(width: 380, height: 340)
+        .sheetFrame(width: 380, height: 340)
     }
 
     // MARK: - Idle

@@ -67,7 +67,7 @@ struct AddRoomToSpaceSheet: View {
                 roomList
             }
         }
-        .frame(width: 400, height: 480)
+        .sheetFrame(width: 400, height: 480)
     }
 
     private var header: some View {

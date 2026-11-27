@@ -56,7 +56,7 @@ struct NewMessageSheet: View {
             Divider()
             resultsList
         }
-        .frame(width: 440, height: 420)
+        .sheetFrame(width: 440, height: 420)
         .onAppear { isFieldFocused = true }
         .onDisappear { searchTask?.cancel() }
     }

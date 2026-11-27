@@ -56,7 +56,7 @@ struct SpaceSettingsSheet: View {
             Divider()
             settingsForm
         }
-        .frame(width: 460, height: 520)
+        .sheetFrame(width: 460, height: 520)
         .disabled(isSaving)
         .fileImporter(
             isPresented: $showImagePicker,

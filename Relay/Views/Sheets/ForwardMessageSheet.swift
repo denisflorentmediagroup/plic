@@ -83,7 +83,7 @@ struct ForwardMessageSheet: View {
             .listStyle(.inset)
             .disabled(isSending)
         }
-        .frame(width: 440, height: 460)
+        .sheetFrame(width: 440, height: 460)
         .onAppear { isFieldFocused = true }
     }
 

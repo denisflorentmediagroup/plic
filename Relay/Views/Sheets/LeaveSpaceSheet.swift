@@ -52,7 +52,7 @@ struct LeaveSpaceSheet: View {
             Divider()
             footer
         }
-        .frame(
+        .sheetFrame(
             width: 400,
             height: min(CGFloat(children.count) * 52 + 240, 540)
         )
