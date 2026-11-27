@@ -493,10 +493,10 @@ private struct NotificationPreviewSection: View {
 
     var body: some View {
         #if os(iOS)
-        // As the system's own Show Previews setting: the value on the right,
-        // the choices on a page of their own, and the explanation below.
+        // A label short enough for the value to stay on its row, as in the
+        // section above, and the explanation below.
         Section {
-            picker("Show").pickerStyle(.navigationLink)
+            picker("Show")
         } header: {
             Text("Notification Content")
         } footer: {
