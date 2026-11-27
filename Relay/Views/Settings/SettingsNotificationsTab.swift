@@ -492,16 +492,33 @@ private struct NotificationPreviewSection: View {
     @AppStorage(NotificationPreview.key) private var preview = NotificationPreview.standard
 
     var body: some View {
+        #if os(iOS)
+        // As the system's own Show Previews setting: the value on the right,
+        // the choices on a page of their own, and the explanation below.
         Section {
-            Picker("Show in Notifications", selection: $preview) {
-                ForEach(NotificationPreview.allCases) { option in
-                    Text(option.title).tag(option)
-                }
-            }
+            picker("Show").pickerStyle(.navigationLink)
+        } header: {
+            Text("Notification Content")
+        } footer: {
+            // swiftlint:disable:next line_length
+            Text("The system keeps notifications in its own database, outside the encryption Plic applies to your messages, until you clear them. No Name or Message also keeps your conversations out of the share sheet.")
+        }
+        #else
+        Section {
+            picker("Show in Notifications")
         } header: {
             Text("Notification Content")
             // swiftlint:disable:next line_length
             Text("macOS keeps notifications in its own database, outside the encryption Plic applies to your messages, until you clear them. No Name or Message also keeps your conversations out of the Share menu.")
+        }
+        #endif
+    }
+
+    private func picker(_ title: LocalizedStringKey) -> some View {
+        Picker(title, selection: $preview) {
+            ForEach(NotificationPreview.allCases) { option in
+                Text(option.title).tag(option)
+            }
         }
     }
 }
