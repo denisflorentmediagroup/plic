@@ -181,6 +181,11 @@ struct SettingsAccountTab: View {
                     }
                     .tint(.red)
                 }
+                #if os(iOS)
+                // In an iOS list, a row's buttons would all answer a tap
+                // anywhere in the row.
+                .buttonStyle(.borderless)
+                #endif
 
             }
 
