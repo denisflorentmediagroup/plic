@@ -51,6 +51,13 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
         content.threadIdentifier = roomId
         content.categoryIdentifier = "ROOM_MESSAGE"
         content.userInfo["roomId"] = roomId
+
+        // With previews off, the banner shows nothing of the message, so the
+        // session is not even opened.
+        guard NotificationMessage.preview != .nothing else {
+            contentHandler(content)
+            return
+        }
         pending.withLock { $0 = Pending(content: content, deliver: contentHandler) }
 
         let task = Task {

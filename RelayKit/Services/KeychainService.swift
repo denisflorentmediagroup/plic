@@ -36,6 +36,23 @@ nonisolated enum KeychainService: Sendable {
     /// Length of the SQLite store key, in bytes. SQLCipher takes a 256-bit key.
     private static let storeKeyLength = 32
 
+    /// When the session and the store key can be read. Both classes are
+    /// `ThisDeviceOnly`: excluded from backups, never moved to another device.
+    ///
+    /// On the Mac, only while it is unlocked. On iPhone and iPad, from the
+    /// first unlock after a restart: the notification service extension must
+    /// decrypt a message that arrives while the device is locked. Before that
+    /// first unlock nothing is readable, and a user who wants no message text
+    /// on a locked screen turns previews off, which stops the extension from
+    /// opening the session at all.
+    private static var accessibility: CFString {
+        #if os(iOS)
+        kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        #else
+        kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        #endif
+    }
+
     // MARK: - Local store encryption key
 
     /// Returns the key that encrypts the SDK's SQLite stores, generating and
@@ -56,6 +73,11 @@ nonisolated enum KeychainService: Sendable {
     static func loadOrCreateStoreKey() -> Data? {
         switch lookUpStoreKey() {
         case .found(let existing):
+            #if os(iOS)
+            // Items written before the iOS class changed.
+            reassertAccessibility(account: storeKeyAccount)
+            reassertAccessibility(account: account)
+            #endif
             return existing
         case .failed(let status):
             // The key may exist and simply not be readable right now. Minting
@@ -86,7 +108,7 @@ nonisolated enum KeychainService: Sendable {
             kSecAttrAccount as String: storeKeyAccount,
             kSecAttrAccessGroup as String: AppGroup.identifier,
             kSecValueData as String: key,
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            kSecAttrAccessible as String: accessibility
         ]
         let status = SecItemAdd(query as CFDictionary, nil)
         guard status == errSecSuccess else {
@@ -103,6 +125,19 @@ nonisolated enum KeychainService: Sendable {
         }
         logger.info("Generated a new local store encryption key")
         return key
+    }
+
+    /// Moves an item written by an older build to the current class.
+    private static func reassertAccessibility(account: String) {
+        let match: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecUseDataProtectionKeychain as String: true,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecAttrAccessGroup as String: AppGroup.identifier
+        ]
+        let changes: [String: Any] = [kSecAttrAccessible as String: accessibility]
+        SecItemUpdate(match as CFDictionary, changes as CFDictionary)
     }
 
     /// Whether a store key is already held, without creating one.
@@ -176,10 +211,9 @@ nonisolated enum KeychainService: Sendable {
 
     /// Saves session data to the keychain, replacing any previously stored value.
     ///
-    /// The item is written with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`:
-    /// it is readable only while the Mac is unlocked, and — unlike the plain
-    /// `WhenUnlocked` class — it is excluded from backups and never migrates to
-    /// another machine. A Matrix session token grants full account access, so it
+    /// The item is written with the ``accessibility`` class: on the Mac it is
+    /// readable only while unlocked, and in every case it is excluded from
+    /// backups and never migrates to another machine. A Matrix session token grants full account access, so it
     /// should not survive a restore onto hardware the user no longer controls.
     ///
     /// - Parameter data: The encoded session data to persist.
@@ -215,15 +249,15 @@ nonisolated enum KeychainService: Sendable {
         let changes: [String: Any] = [
             kSecValueData as String: data,
             // Reasserted on update so an item written by an older build is
-            // migrated to the stricter class rather than keeping whatever it had.
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            // migrated to the current class rather than keeping whatever it had.
+            kSecAttrAccessible as String: accessibility
         ]
 
         var status = SecItemUpdate(match as CFDictionary, changes as CFDictionary)
         if status == errSecItemNotFound {
             var add = match
             add[kSecValueData as String] = data
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            add[kSecAttrAccessible as String] = accessibility
             status = SecItemAdd(add as CFDictionary, nil)
         }
         if status != errSecSuccess {

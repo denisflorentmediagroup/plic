@@ -26,13 +26,17 @@ struct NotificationMessage: Sendable {
     let isDirect: Bool
     let isNoisy: Bool
 
-    /// Writes the banner the user's preview setting allows. The app keeps
-    /// that setting in the app group, where this extension can read it.
-    func apply(to content: UNMutableNotificationContent) {
-        let preview = UserDefaults(suiteName: AppGroup.identifier)?
+    /// What the user lets banners show. The app keeps the setting in the
+    /// app group, where this extension can read it.
+    static var preview: NotificationPreview {
+        UserDefaults(suiteName: AppGroup.identifier)?
             .string(forKey: NotificationPreview.key)
             .flatMap(NotificationPreview.init(rawValue:)) ?? .standard
-        let banner = preview.banner(roomName: roomName, author: author, message: body, isDirect: isDirect)
+    }
+
+    /// Writes the banner the user's preview setting allows.
+    func apply(to content: UNMutableNotificationContent) {
+        let banner = Self.preview.banner(roomName: roomName, author: author, message: body, isDirect: isDirect)
         content.title = banner.title
         content.body = banner.body
         if !isNoisy { content.sound = nil }
