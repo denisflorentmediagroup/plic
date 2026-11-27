@@ -130,6 +130,7 @@ struct NotificationMessage: Sendable {
             }
         case .sticker: return "Sent a sticker"
         case .poll: return "Started a poll"
+        case .rtcNotification: return "Started a call"
         default: return nil
         }
     }
