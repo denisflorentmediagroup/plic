@@ -119,6 +119,7 @@ struct PlicApp: App {
                         .set(notificationPreview.rawValue, forKey: NotificationPreview.key)
                 }
         }
+        .commands { PlicCommands(appActions: appActions) }
     }
 
     /// The account and device token a pusher is registered for.

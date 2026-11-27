@@ -20,6 +20,7 @@ import SwiftUI
 struct RoomListColumn: View {
     @Environment(\.matrixService) private var matrixService
     @Environment(\.errorReporter) private var errorReporter
+    @Environment(AppActions.self) private var appActions
 
     @Binding var selectedRoomId: String?
     @Binding var selectedSpaceId: String?
@@ -65,6 +66,12 @@ struct RoomListColumn: View {
         // are decrypted messages.
         .onChange(of: isSearching) { _, searching in
             if !searching { searchModel.dismiss(); clearMessageResults() }
+        }
+        // ⌘F, from the menu bar or a hardware keyboard.
+        .onChange(of: appActions.focusSearch) { _, shouldFocus in
+            guard shouldFocus else { return }
+            appActions.focusSearch = false
+            isSearching = true
         }
         .onAppear {
             messageSearchService = matrixService.makeMessageSearchService()
