@@ -871,6 +871,10 @@ private final class RoomEntry: Identifiable {
             )
             guard let body else { return nil }
             return AttributedString(body)
+        // A call's ring is often a room's latest event; without this the
+        // preview line was left empty.
+        case .callInvite, .rtcNotification:
+            return AttributedString("Started a call")
         default: return nil
         }
         // swiftlint:enable identifier_name
