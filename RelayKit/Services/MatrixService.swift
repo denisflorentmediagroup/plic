@@ -142,9 +142,10 @@ public final class MatrixService: MatrixServiceProtocol {
 
     // MARK: - Session Restore
 
+    #if os(iOS)
     /// The restore under way, so a second caller waits for it instead of
-    /// building a second client: on iOS a reply typed into a notification
-    /// can restore the session while the window is doing the same.
+    /// building a second client: a reply typed into a notification can
+    /// restore the session while the window is doing the same.
     @ObservationIgnored private var restoreInFlight: Task<Void, Never>?
 
     public func restoreSession() async {
@@ -157,6 +158,11 @@ public final class MatrixService: MatrixServiceProtocol {
         await restore.value
         restoreInFlight = nil
     }
+    #else
+    public func restoreSession() async {
+        await performRestoreSession()
+    }
+    #endif
 
     private func performRestoreSession() async {
         // Under a test run, never touch the developer's real session. The test
