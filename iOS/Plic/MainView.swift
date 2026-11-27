@@ -45,7 +45,11 @@ struct MainView: View {
 
     var body: some View {
         NavigationSplitView {
-            RoomListView(selectedRoomId: $selectedRoomId, selectedSpaceId: $selectedSpaceId)
+            RoomListColumn(
+                selectedRoomId: $selectedRoomId,
+                selectedSpaceId: $selectedSpaceId,
+                focusedMessageId: $focusedMessageId
+            )
                 .navigationTitle(spaceTitle)
                 // The iPad sidebar would set it inline, where the toolbar
                 // buttons leave it no room; large, as on iPhone, it has a line.
