@@ -37,6 +37,9 @@ struct MainView: View {
     @State private var showingSettings = false
     @State private var incomingVerificationItem: VerificationItem?
     @State private var previewingLinkedRoom: DirectoryRoom?
+    @State private var leaveSpaceItem: LeaveSpaceItem?
+    @State private var spaceSettingsItem: SpaceSettingsItem?
+    @State private var spaceInviteItem: SpaceInviteItem?
 
     private var currentRoom: RoomSummary? {
         guard let selectedRoomId else { return nil }
@@ -95,6 +98,18 @@ struct MainView: View {
         .sheet(isPresented: Bindable(appActions).showCreateRoom) {
             CreateEntitySheet(kind: .room, selectedRoomId: $selectedRoomId)
         }
+        .sheet(isPresented: Bindable(appActions).showCreateSpace) {
+            CreateEntitySheet(kind: .space)
+        }
+        .sheet(item: $leaveSpaceItem) { item in
+            LeaveSpaceSheet(spaceName: item.name, spaceId: item.id, children: item.children)
+        }
+        .sheet(item: $spaceSettingsItem) { item in
+            SpaceSettingsSheet(spaceId: item.id, details: item.details)
+        }
+        .sheet(item: $spaceInviteItem) { item in
+            InviteToSpaceSheet(spaceId: item.id, spaceName: item.name)
+        }
         .sheet(isPresented: Bindable(appActions).showJoinRoom) {
             JoinRoomSheet(selectedRoomId: $selectedRoomId)
         }
@@ -136,6 +151,21 @@ struct MainView: View {
                             Text(space.name).tag(Optional(space.id))
                         }
                     }
+                }
+                // What the Mac's space rail offers on a space, for the one shown.
+                if let selectedSpaceId, let space = matrixService.spaces.first(where: { $0.id == selectedSpaceId }) {
+                    Section(space.name) {
+                        Button("Space Settings\u{2026}", systemImage: "gearshape") { openSettings(of: space) }
+                        Button("Invite to Space\u{2026}", systemImage: "person.badge.plus") {
+                            spaceInviteItem = SpaceInviteItem(id: space.id, name: space.name)
+                        }
+                        Button("Leave Space", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                            leave(space)
+                        }
+                    }
+                }
+                Button("New Space\u{2026}", systemImage: "square.grid.2x2") {
+                    appActions.showCreateSpace = true
                 }
             } label: {
                 Label("Account and Spaces", systemImage: "person.crop.circle")
@@ -222,6 +252,29 @@ struct MainView: View {
                 selectedRoomId = roomId
             } catch {
                 errorReporter.report(.dmCreationFailed(error.localizedDescription))
+            }
+        }
+    }
+
+    private func openSettings(of space: RoomSummary) {
+        // The sheet edits a snapshot of the space, so it is fetched first
+        // rather than shown empty and filled in.
+        Task {
+            guard let details = await matrixService.roomDetails(roomId: space.id) else {
+                errorReporter.report(.roomNotFound(space.name))
+                return
+            }
+            spaceSettingsItem = SpaceSettingsItem(id: space.id, details: details)
+        }
+    }
+
+    private func leave(_ space: RoomSummary) {
+        Task {
+            do {
+                let children = try await matrixService.leaveSpace(spaceId: space.id)
+                leaveSpaceItem = LeaveSpaceItem(id: space.id, name: space.name, children: children)
+            } catch {
+                errorReporter.report(.roomLeaveFailed(error.localizedDescription))
             }
         }
     }
