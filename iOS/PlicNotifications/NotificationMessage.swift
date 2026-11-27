@@ -25,6 +25,20 @@ struct NotificationMessage: Sendable {
     let body: String?
     let isDirect: Bool
     let isNoisy: Bool
+    /// Set when the event is a call's notification rather than a message.
+    var call: Call?
+
+    /// A call that rings, or that rang and has stopped ringing.
+    struct Call: Sendable {
+        let rings: Bool
+        let isVideo: Bool
+        let expiresAt: Date
+
+        var hasExpired: Bool { expiresAt <= .now }
+    }
+
+    /// The ringtone the app bundles, under 30 seconds as iOS requires.
+    static let ringtone = UNNotificationSoundName("Ringtone.caf")
 
     /// What the user lets banners show. The app keeps the setting in the
     /// app group, where this extension can read it.
@@ -36,10 +50,38 @@ struct NotificationMessage: Sendable {
 
     /// Writes the banner the user's preview setting allows.
     func apply(to content: UNMutableNotificationContent) {
+        if let call {
+            applyCall(call, to: content)
+            return
+        }
         let banner = Self.preview.banner(roomName: roomName, author: author, message: body, isDirect: isDirect)
         content.title = banner.title
         content.body = banner.body
         if !isNoisy { content.sound = nil }
+    }
+
+    /// A ringing call as a banner that rings: time-sensitive, so it gets
+    /// through a Focus, with the ringtone. A call that stopped ringing
+    /// before the push arrived is a missed call, quietly.
+    private func applyCall(_ call: Call, to content: UNMutableNotificationContent) {
+        let caller = isDirect ? roomName : (author ?? "Someone")
+        let kind = call.isVideo ? "video call" : "call"
+        let reveals = Self.preview != .nothing
+        if call.hasExpired || !call.rings {
+            content.title = reveals ? (call.hasExpired ? "Missed \(kind)" : "Call in \(roomName)") : "Plic"
+            content.body = reveals ? (isDirect ? caller : "\(caller) in \(roomName)") : (call.hasExpired ? "Missed call" : "A call started")
+            content.interruptionLevel = .passive
+            content.sound = nil
+            return
+        }
+        // A room of two is named after the other person: the call is theirs.
+        let isOneToOne = isDirect || roomName == caller
+        content.title = reveals ? (isOneToOne ? "\(caller) is calling" : roomName) : "Plic"
+        content.body = reveals
+            ? (isOneToOne ? "Tap to answer the \(kind)." : "\(caller) started a \(kind). Tap to join.")
+            : "Incoming call"
+        content.sound = UNNotificationSound(named: Self.ringtone)
+        content.interruptionLevel = .timeSensitive
     }
 
     /// Opens the app's session and fetches the event, or nil when it cannot.
@@ -107,7 +149,15 @@ struct NotificationMessage: Sendable {
         case .timeline(let event):
             senderId = event.senderId()
             author = item.senderInfo.displayName ?? senderId
-            body = (try? event.content()).flatMap(Self.body(of:))
+            let content = try? event.content()
+            body = content.flatMap(Self.body(of:))
+            if case .messageLike(.rtcNotification(let type, let expirationTs, let intent)) = content {
+                call = Call(
+                    rings: type == .ring,
+                    isVideo: intent == .video,
+                    expiresAt: Date(timeIntervalSince1970: TimeInterval(expirationTs) / 1000)
+                )
+            }
         }
     }
 

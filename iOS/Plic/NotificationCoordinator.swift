@@ -148,6 +148,9 @@ final class NotificationCoordinator: NSObject, @preconcurrency UNUserNotificatio
     /// unless the user is already on a call or has the room in front of them.
     private func announceCall(in room: RoomSummary) {
         guard callManager?.hasActiveCall != true, room.notificationMode != .mute else { return }
+        // Out of sight, the push rings for it; ringing from here too would
+        // announce the call twice.
+        if push?.deviceToken != nil, UIApplication.shared.applicationState != .active { return }
         let watching = isWatching(room.id)
         if room.isDirect, !watching { CallRinger.shared.start() }
 
