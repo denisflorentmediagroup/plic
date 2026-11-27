@@ -142,7 +142,23 @@ public final class MatrixService: MatrixServiceProtocol {
 
     // MARK: - Session Restore
 
+    /// The restore under way, so a second caller waits for it instead of
+    /// building a second client: on iOS a reply typed into a notification
+    /// can restore the session while the window is doing the same.
+    @ObservationIgnored private var restoreInFlight: Task<Void, Never>?
+
     public func restoreSession() async {
+        if let restoreInFlight {
+            await restoreInFlight.value
+            return
+        }
+        let restore = Task { await performRestoreSession() }
+        restoreInFlight = restore
+        await restore.value
+        restoreInFlight = nil
+    }
+
+    private func performRestoreSession() async {
         // Under a test run, never touch the developer's real session. The test
         // bundle executes inside this app as its host, so without this guard
         // every `xcodebuild test` restored the session and started a second
@@ -1200,6 +1216,18 @@ public final class MatrixService: MatrixServiceProtocol {
         let content = messageEventContentFromMarkdown(md: text)
             .withMentions(mentions: Mentions(userIds: [], room: false))
         _ = try await room.timeline().send(msg: content)
+    }
+
+    /// Sends a plain text message and returns once the server has it.
+    ///
+    /// For a reply typed into a notification: the app may be running in the
+    /// background only for as long as the reply takes, so the message
+    /// cannot wait in the send queue. Throws if it did not reach the server.
+    public func sendTextNow(roomId: String, text: String) async throws {
+        guard let room = room(id: roomId) else { throw RelayError.roomNotFound(roomId) }
+        let content: [String: Any] = ["msgtype": "m.text", "body": text, "m.mentions": [String: Any]()]
+        let json = try JSONSerialization.data(withJSONObject: content)
+        try await room.sendRaw(eventType: "m.room.message", content: String(decoding: json, as: UTF8.self))
     }
 
     public func donateOutgoingInteraction(roomId: String) {

@@ -21,14 +21,15 @@ import UserNotifications
 @main
 struct PlicApp: App {
     @UIApplicationDelegateAdaptor(PlicAppDelegate.self) private var appDelegate
-    @State private var matrixService = MatrixService()
-    @State private var appActions = AppActions()
+    @State private var matrixService: MatrixService
+    @State private var appActions: AppActions
     @State private var composeDraftStore = ComposeDraftStore()
     /// Held here so voice-message playback outlives every timeline rebuild.
     @State private var audioPlayback = AudioPlaybackCoordinator()
-    @State private var callManager = CallManager()
-    @State private var notifications = NotificationCoordinator()
-    @State private var conversationFocus = ConversationFocus()
+    @State private var callManager: CallManager
+    @State private var notifications: NotificationCoordinator
+    @State private var conversationFocus: ConversationFocus
+    private let push = PushRegistration.shared
     @AppStorage(NotificationPreview.key) private var notificationPreview = NotificationPreview.standard
     @Environment(\.scenePhase) private var scenePhase
 
@@ -36,6 +37,26 @@ struct PlicApp: App {
         MessageBubbleStyle.migrateLegacySettingIfNeeded()
         // Staged attachments and decrypted copies a crash left behind.
         MediaFileHelper.removeDecryptedFiles()
+
+        // Wired before any window exists, for a reply typed into a banner
+        // while the app was closed.
+        let matrixService = MatrixService()
+        let appActions = AppActions()
+        let callManager = CallManager()
+        let conversationFocus = ConversationFocus()
+        let notifications = NotificationCoordinator()
+        notifications.start(
+            matrixService: matrixService,
+            appActions: appActions,
+            focus: conversationFocus,
+            callManager: callManager,
+            push: PushRegistration.shared
+        )
+        _matrixService = State(initialValue: matrixService)
+        _appActions = State(initialValue: appActions)
+        _callManager = State(initialValue: callManager)
+        _conversationFocus = State(initialValue: conversationFocus)
+        _notifications = State(initialValue: notifications)
     }
 
     var body: some Scene {
@@ -61,15 +82,6 @@ struct PlicApp: App {
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { takePendingShare() }
-                }
-                .task {
-                    await notifications.start(
-                        matrixService: matrixService,
-                        appActions: appActions,
-                        focus: conversationFocus,
-                        callManager: callManager,
-                        push: appDelegate.push
-                    )
                 }
                 // Once both the account and Apple's device token are known,
                 // the homeserver learns where to send notifications.
@@ -112,7 +124,7 @@ struct PlicApp: App {
     /// The account and device token a pusher is registered for.
     private var pusherRequest: PusherRequest? {
         guard case .loggedIn(let userId) = matrixService.authState,
-              let deviceToken = appDelegate.push.deviceToken else { return nil }
+              let deviceToken = push.deviceToken else { return nil }
         return PusherRequest(userId: userId, deviceToken: deviceToken)
     }
 

@@ -48,13 +48,17 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
 
     /// Registers the banner actions and listens to the engine's message and
     /// call events. Permission is asked once the user has signed in.
+    ///
+    /// Called as the app launches, before any window: iOS hands a reply
+    /// typed into a banner to an app it started in the background, with no
+    /// window, and only a delegate already in place receives it.
     func start(
         matrixService: MatrixService,
         appActions: AppActions,
         focus: ConversationFocus,
         callManager: CallManager,
         push: PushRegistration
-    ) async {
+    ) {
         self.matrixService = matrixService
         self.appActions = appActions
         self.focus = focus
@@ -211,22 +215,51 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
             .flatMap { response.actionIdentifier == Self.replyAction ? $0.userText : nil }?
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
-        await MainActor.run {
-            switch category {
-            case Self.verificationCategory:
-                matrixService?.shouldPresentVerificationSheet = true
-            case Self.roomMessageCategory:
-                guard let roomId else { return }
-                if let replyText {
-                    // Typed into the banner: sent without opening the app.
-                    guard !replyText.isEmpty else { return }
-                    Task { try? await matrixService?.sendText(roomId: roomId, text: replyText) }
-                } else {
-                    appActions?.pendingRoomId = roomId
-                }
-            default:
-                break
+        await respond(category: category, roomId: roomId, replyText: replyText)
+    }
+
+    private func respond(category: String, roomId: String?, replyText: String?) async {
+        switch category {
+        case Self.verificationCategory:
+            matrixService?.shouldPresentVerificationSheet = true
+        case Self.roomMessageCategory:
+            guard let roomId else { return }
+            if let replyText {
+                // Typed into the banner: sent without opening the app.
+                guard !replyText.isEmpty else { return }
+                await sendReply(replyText, to: roomId)
+            } else {
+                appActions?.pendingRoomId = roomId
             }
+        default:
+            break
+        }
+    }
+
+    /// Sends a reply typed into a banner, and returns only once it has
+    /// reached the server: iOS keeps the app running until then and no
+    /// longer. With the app closed, iOS starts it without a window, so the
+    /// session is restored here. A reply that cannot go out says so.
+    private func sendReply(_ text: String, to roomId: String) async {
+        guard let matrixService else { return }
+        if matrixService.authState == .unknown {
+            await matrixService.restoreSession()
+        }
+        do {
+            guard case .loggedIn = matrixService.authState else { throw RelayError.notLoggedIn }
+            try await matrixService.sendTextNow(roomId: roomId, text: text)
+        } catch {
+            let content = UNMutableNotificationContent()
+            content.title = "Reply Not Sent"
+            content.body = "Open the conversation to send it again."
+            content.sound = .default
+            content.threadIdentifier = roomId
+            content.userInfo = ["roomId": roomId]
+            content.categoryIdentifier = Self.roomMessageCategory
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
+                identifier: "reply-failed-\(roomId)-\(Date.now.timeIntervalSince1970)",
+                content: content, trigger: nil
+            ))
         }
     }
 }

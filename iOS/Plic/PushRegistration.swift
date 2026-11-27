@@ -19,6 +19,9 @@ import UIKit
 /// Apple gave the device to receive them.
 @Observable
 final class PushRegistration {
+    /// The one the app delegate fills in and the app reads.
+    static let shared = PushRegistration()
+
     /// Plic's push gateway (`push-gateway/` in this repository), which
     /// passes the homeserver's notifications on to Apple.
     static let gatewayURL = "https://plic-push.dfmg.workers.dev/_matrix/push/v1/notify"
@@ -39,7 +42,7 @@ final class PushRegistration {
 
 /// Receives the device token, which only an application delegate is told.
 final class PlicAppDelegate: NSObject, UIApplicationDelegate {
-    let push = PushRegistration()
+    private var push: PushRegistration { .shared }
 
     func application(
         _ application: UIApplication,
