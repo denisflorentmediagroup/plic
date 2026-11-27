@@ -75,7 +75,13 @@ struct RoomListView: View {
                             .tag(room.id)
                             .swipeActions(edge: .trailing) {
                                 Button("Leave", systemImage: "door.right.hand.open", role: .destructive, action: { confirmLeave(room) })
+                                #if os(iOS)
+                                muteSwipeButton(room)
+                                #endif
                             }
+                            #if os(iOS)
+                            .swipeActions(edge: .leading) { leadingSwipeButtons(room) }
+                            #endif
                             .contextMenu {
                                 Button(
                                     room.isFavourite ? "Unpin" : "Pin",
@@ -97,7 +103,13 @@ struct RoomListView: View {
                         .tag(room.id)
                         .swipeActions(edge: .trailing) {
                             Button("Leave", systemImage: "door.right.hand.open", role: .destructive, action: { confirmLeave(room) })
+                            #if os(iOS)
+                            muteSwipeButton(room)
+                            #endif
                         }
+                        #if os(iOS)
+                        .swipeActions(edge: .leading) { leadingSwipeButtons(room) }
+                        #endif
                         .contextMenu {
                             Button(
                                 room.isFavourite ? "Unpin" : "Pin",
@@ -284,6 +296,44 @@ extension RoomListView {
             errorReporter.report(.roomJoinFailed(error.localizedDescription))
         }
     }
+
+    #if os(iOS)
+    // MARK: - Swipe Actions on iOS
+
+    /// Read and pin, on the leading edge, as Messages and Mail have them.
+    @ViewBuilder
+    private func leadingSwipeButtons(_ room: RoomSummary) -> some View {
+        if room.notificationCount > 0 || room.highlightCount > 0 {
+            Button("Read", systemImage: "envelope.open") {
+                let sendReceipt = UserDefaults.standard.object(forKey: "safety.sendReadReceipts") as? Bool ?? true
+                Task { await matrixService.markAsRead(roomId: room.id, sendPublicReceipt: sendReceipt) }
+            }
+            .tint(.blue)
+        }
+        Button(room.isFavourite ? "Unpin" : "Pin", systemImage: room.isFavourite ? "pin.slash" : "pin") {
+            toggleFavourite(room)
+        }
+        .tint(.yellow)
+    }
+
+    /// Mute, beside Leave: the room keeps its messages and stops notifying.
+    private func muteSwipeButton(_ room: RoomSummary) -> some View {
+        Button(room.isMuted ? "Unmute" : "Mute", systemImage: room.isMuted ? "bell" : "bell.slash") {
+            Task {
+                do {
+                    if room.isMuted {
+                        try await matrixService.restoreDefaultRoomNotificationMode(roomId: room.id)
+                    } else {
+                        try await matrixService.setRoomNotificationMode(roomId: room.id, mode: .mute)
+                    }
+                } catch {
+                    errorReporter.report(.notificationSettingsFailed(error.localizedDescription))
+                }
+            }
+        }
+        .tint(.indigo)
+    }
+    #endif
 
     private func toggleFavourite(_ room: RoomSummary) {
         Task {
