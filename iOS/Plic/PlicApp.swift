@@ -29,6 +29,9 @@ struct PlicApp: App {
     @State private var callManager: CallManager
     @State private var notifications: NotificationCoordinator
     @State private var conversationFocus: ConversationFocus
+    @State private var appLock = AppLock()
+    @State private var appLockWindows = AppLockWindows()
+    @AppStorage(AppLock.key) private var requireAuthentication = false
     private let push = PushRegistration.shared
     @AppStorage(NotificationPreview.key) private var notificationPreview = NotificationPreview.standard
     @Environment(\.scenePhase) private var scenePhase
@@ -80,8 +83,18 @@ struct PlicApp: App {
                         notifications.clearForSignOut()
                     }
                 }
+                // Over everything while locked, and in the app switcher's
+                // snapshot whenever the lock is on.
+                .onChange(of: appLock.isLocked || (requireAuthentication && scenePhase != .active), initial: true) { _, cover in
+                    if cover { appLockWindows.show(appLock) } else { appLockWindows.hide() }
+                }
+                .task { await appLock.unlock() }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { takePendingShare() }
+                    if phase == .active {
+                        takePendingShare()
+                        Task { await appLock.returnedToForeground() }
+                    }
+                    if phase == .background { appLock.lockIfEnabled() }
                 }
                 // Once both the account and Apple's device token are known,
                 // the homeserver learns where to send notifications.

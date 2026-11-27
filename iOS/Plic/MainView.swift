@@ -374,6 +374,7 @@ private struct SettingsSheet: View {
                 NavigationLink { SettingsAcknowledgementsTab().navigationTitle("Acknowledgements") } label: {
                     Label("Acknowledgements", systemImage: "doc.text")
                 }
+                AppLockSettingsSection()
             }
             .navigationTitle("Settings")
             .toolbar {
