@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	  Privacy manifest for Plic on iPhone and iPad. App Store Connect rejects
+	  binaries that use a "required reason" API without declaring why.
+
+	  Plic collects nothing. It has no analytics, no crash reporting and no
+	  telemetry. It talks to the homeserver the user chose and, for
+	  notifications, the homeserver talks to Plic's push gateway, which passes
+	  the room and event IDs, the unread count and the device token on to
+	  Apple as each push arrives and keeps none of them. Message content is
+	  end-to-end encrypted and never reaches the gateway. Hence the empty
+	  collected-data list and tracking set to false. If any of that ever
+	  changes, this file has to change with it.
+	-->
+
+	<key>NSPrivacyTracking</key>
+	<false/>
+
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<!--
+			  UserDefaults, directly and through @AppStorage: appearance,
+			  timeline behaviour, per-room overrides, the app lock. The
+			  notification preview setting is written to the app group, where
+			  the notification service extension reads it. None of it leaves
+			  the device.
+			-->
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+				<string>1C8F.1</string>
+			</array>
+		</dict>
+		<dict>
+			<!--
+			  FileManager.attributesOfItem, to read the byte size of attachments
+			  and recordings the app itself created or downloaded. The call
+			  reaches stat(), which Apple lists under file timestamps.
+			-->
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+		<dict>
+			<!--
+			  UITextInputMode.activeInputModes, so the emoji button opens the
+			  emoji keyboard rather than the one last used.
+			-->
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryActiveKeyboards</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>54BD.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
