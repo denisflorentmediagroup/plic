@@ -287,6 +287,17 @@ public final class ClientBuilderProxy: @unchecked Sendable {
         return self
     }
 
+    /// Sets how the client shares its stores with other processes.
+    ///
+    /// - Parameter config: Single process, or the holder name this process
+    ///   takes the cross-process lock under.
+    /// - Returns: This builder for chaining.
+    @discardableResult
+    public func crossProcessLockConfig(_ config: CrossProcessLockConfig) -> ClientBuilderProxy {
+        builder = builder.crossProcessLockConfig(crossProcessLockConfig: config)
+        return self
+    }
+
     /// Sets the session delegate for keychain operations.
     ///
     /// - Parameter delegate: The session delegate.

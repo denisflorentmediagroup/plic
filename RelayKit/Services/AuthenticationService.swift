@@ -230,8 +230,7 @@ final class AuthenticationService {
         let subdirectory = "Relay/matrix-data"
         #endif
 
-        let url = FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        let url = storeRoot(.applicationSupportDirectory)
             .appendingPathComponent(subdirectory, isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         excludeFromBackup(url)
@@ -245,11 +244,23 @@ final class AuthenticationService {
         let subdirectory = "Relay/matrix-cache"
         #endif
 
-        let url = FileManager.default
-            .urls(for: .cachesDirectory, in: .userDomainMask).first!
+        let url = storeRoot(.cachesDirectory)
             .appendingPathComponent(subdirectory, isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
+    }
+
+    /// Where the SDK's stores live. On iOS they sit in the app group's
+    /// container, where the notification service extension can open them to
+    /// decrypt a message; the Mac keeps them in the app's own folders.
+    private static func storeRoot(_ directory: FileManager.SearchPathDirectory) -> URL {
+        #if os(iOS)
+        if let container = AppGroup.containerURL {
+            let library = container.appending(path: "Library", directoryHint: .isDirectory)
+            return directory == .cachesDirectory ? library.appending(path: "Caches") : library.appending(path: "Application Support")
+        }
+        #endif
+        return FileManager.default.urls(for: directory, in: .userDomainMask).first!
     }
 
     /// Whether the SDK's data directory holds anything worth a key.
@@ -344,6 +355,13 @@ final class AuthenticationService {
             .roomKeyRecipientStrategy(.identityBasedStrategy)
             .userAgent("Plic")
             .setSessionDelegate(sessionDelegate)
+
+        #if os(iOS)
+        // The notification service extension opens the same stores; the
+        // lock keeps the two processes from writing them, or refreshing the
+        // session's tokens, at the same time.
+        builder.crossProcessLockConfig(.multiProcess(holderName: "app"))
+        #endif
 
         // The index holds decrypted message text, so it is encrypted with the
         // same key as the stores: it warrants exactly their protection, and one
