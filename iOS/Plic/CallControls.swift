@@ -65,7 +65,7 @@ struct CallMenu: View {
             }
 
             await CallJoining.join(
-                roomId: roomId, video: video,
+                roomId: roomId, video: video, rings: !hasOngoingCall,
                 matrixService: matrixService, callManager: callManager, errorReporter: errorReporter
             )
         }
@@ -75,11 +75,13 @@ struct CallMenu: View {
 /// Joins the call in a room, or starts one: from the call menu, and from a
 /// call answered on the phone's own call screen.
 enum CallJoining {
-    /// Returns whether the call connected.
+    /// Returns whether the call connected. `rings` when the user starts the
+    /// call rather than joins one: the other person is rung once it connects.
     @discardableResult
     static func join(
         roomId: String,
         video: Bool,
+        rings: Bool = false,
         matrixService: any MatrixServiceProtocol,
         callManager: CallManager,
         errorReporter: ErrorReporter
@@ -107,6 +109,9 @@ enum CallJoining {
                 video: video
             )
             callManager.isPreparingCredentials = false
+            if rings {
+                await matrixService.ringForCall(roomId: roomId, isVideo: video)
+            }
             return true
         } catch {
             errorReporter.report(.callFailed(error.localizedDescription))

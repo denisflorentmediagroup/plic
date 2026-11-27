@@ -548,6 +548,9 @@ struct MainView: View { // swiftlint:disable:this type_body_length
 
             callManager.isPreparingCredentials = true
             callManager.callRoomId = roomId
+            // Starting the call, not joining one under way: the other person
+            // is rung once it connects.
+            let startsCall = !(matrixService.rooms.first { $0.id == roomId }?.hasRoomCall ?? false)
 
             guard let viewModel = await matrixService.makeCallViewModel(roomId: roomId) else {
                 callManager.isPreparingCredentials = false
@@ -578,6 +581,9 @@ struct MainView: View { // swiftlint:disable:this type_body_length
                     video: video
                 )
                 callManager.isPreparingCredentials = false
+                if startsCall {
+                    await matrixService.ringForCall(roomId: roomId, isVideo: video)
+                }
             } catch {
                 // Surface the failure and fully tear down the call so the
                 // toolbar call button (disabled while `hasActiveCall`) is

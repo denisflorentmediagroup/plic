@@ -588,6 +588,11 @@ public protocol MatrixServiceProtocol: AnyObject, Observable {
     /// - Throws: If the homeserver doesn't support MatrixRTC or credential exchange fails.
     func callCredentials(for roomId: String) async throws -> (livekitURL: String, token: String, sfuServiceURL: String)
 
+    /// Rings the other person after the user starts a call in a room of two
+    /// (MSC4075), so their phone rings even with their app closed. Does
+    /// nothing in a larger room.
+    func ringForCall(roomId: String, isVideo: Bool) async
+
     // MARK: Notification Settings (synced via push rules)
 
     /// Returns the default notification mode for rooms of the given type.
@@ -918,6 +923,7 @@ public extension MatrixServiceProtocol {
     }
 
     // Defaults for mocks and previews, which have no account behind them.
+    func ringForCall(roomId: String, isVideo: Bool) async {}
     func signOutDevices(ids: [String], password: String?) async throws -> DeviceSignOutResult { .signedOut }
     func enableRecovery() async throws -> String { "" }
     func recover(recoveryKey: String) async throws {}

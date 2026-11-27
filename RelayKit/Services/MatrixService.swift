@@ -1236,6 +1236,28 @@ public final class MatrixService: MatrixServiceProtocol {
         try await room.sendRaw(eventType: "m.room.message", content: String(decoding: json, as: UTF8.self))
     }
 
+    /// Sends the call's ring notification (MSC4075) in a room of two, under
+    /// the type Element Call sends; it is encrypted like any message in an
+    /// encrypted room. Lasts 30 seconds, as Element's does.
+    public func ringForCall(roomId: String, isVideo: Bool) async {
+        guard let room = room(id: roomId) else { return }
+        let info = try? await room.roomInfo()
+        let isOneToOne = info?.isDirect == true || (info?.joinedMembersCount ?? room.joinedMembersCount()) == 2
+        guard isOneToOne else { return }
+        let content: [String: Any] = [
+            "notification_type": "ring",
+            "sender_ts": Int(Date.now.timeIntervalSince1970 * 1000),
+            "lifetime": 30_000,
+            "m.mentions": ["user_ids": [String](), "room": true],
+            "m.call.intent": isVideo ? "video" : "audio",
+        ]
+        guard let json = try? JSONSerialization.data(withJSONObject: content) else { return }
+        try? await room.sendRaw(
+            eventType: "org.matrix.msc4075.rtc.notification",
+            content: String(decoding: json, as: UTF8.self)
+        )
+    }
+
     /// Declines a call that is ringing, so the caller learns of it and the
     /// user's other devices stop ringing.
     public func declineCall(roomId: String, rtcNotificationEventId: String) async throws {
