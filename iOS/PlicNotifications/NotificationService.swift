@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import CallKit
 import Synchronization
 import UserNotifications
 
@@ -62,6 +63,12 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
 
         let task = Task {
             if let message = await NotificationMessage.fetch(roomId: roomId, eventId: eventId) {
+                if let call = message.call, call.rings, !call.hasExpired,
+                   await handOverToCallKit(message, call: call, roomId: roomId, eventId: eventId) {
+                    // The phone's call screen rings instead of a banner.
+                    finish(with: UNNotificationContent())
+                    return
+                }
                 pending.withLock { pending in
                     guard let content = pending?.content else { return }
                     message.apply(to: content)
@@ -79,12 +86,37 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
 
     /// Hands the banner over, once: either when the message is ready or when
     /// the system's time runs out, whichever comes first.
-    private func finish() {
+    private func finish(with replacement: UNNotificationContent? = nil) {
         let ready = pending.withLock { pending in
             defer { pending = nil }
             return pending
         }
         guard let ready else { return }
-        ready.deliver(ready.content)
+        ready.deliver(replacement ?? ready.content)
+    }
+
+    /// Gives a ringing call to the phone's call screen, which wakes the app
+    /// to report it. Takes Apple's notification filtering entitlement:
+    /// without it the system refuses, and the banner that rings stands in.
+    private func handOverToCallKit(
+        _ message: NotificationMessage,
+        call: NotificationMessage.Call,
+        roomId: String,
+        eventId: String
+    ) async -> Bool {
+        let reveals = NotificationMessage.preview != .nothing
+        let payload: [AnyHashable: Any] = [
+            "roomId": roomId,
+            "eventId": eventId,
+            "callerName": reveals ? (message.isDirect ? message.roomName : (message.author ?? message.roomName)) : "Plic",
+            "isVideo": call.isVideo,
+            "expiresAt": call.expiresAt.timeIntervalSince1970,
+        ]
+        do {
+            try await CXProvider.reportNewIncomingVoIPPushPayload(payload)
+            return true
+        } catch {
+            return false
+        }
     }
 }

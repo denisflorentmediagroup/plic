@@ -1236,6 +1236,13 @@ public final class MatrixService: MatrixServiceProtocol {
         try await room.sendRaw(eventType: "m.room.message", content: String(decoding: json, as: UTF8.self))
     }
 
+    /// Declines a call that is ringing, so the caller learns of it and the
+    /// user's other devices stop ringing.
+    public func declineCall(roomId: String, rtcNotificationEventId: String) async throws {
+        guard let room = room(id: roomId) else { throw RelayError.roomNotFound(roomId) }
+        try await room.declineCall(rtcNotificationEventId: rtcNotificationEventId)
+    }
+
     public func donateOutgoingInteraction(roomId: String) {
         guard let roomSummary = rooms.first(where: { $0.id == roomId }) else { return }
         intentDonation.donateOutgoingMessage(roomSummary: roomSummary)

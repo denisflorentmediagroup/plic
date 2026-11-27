@@ -64,32 +64,54 @@ struct CallMenu: View {
                 return
             }
 
-            callManager.isPreparingCredentials = true
-            callManager.callRoomId = roomId
+            await CallJoining.join(
+                roomId: roomId, video: video,
+                matrixService: matrixService, callManager: callManager, errorReporter: errorReporter
+            )
+        }
+    }
+}
 
-            guard let viewModel = await matrixService.makeCallViewModel(roomId: roomId) else {
-                callManager.isPreparingCredentials = false
-                callManager.callRoomId = nil
-                errorReporter.report(.callFailed(
-                    "Plic could not tell whether this room is encrypted, so it did not start the call. Try again in a moment."
-                ))
-                return
-            }
-            callManager.activeCallViewModel = viewModel
+/// Joins the call in a room, or starts one: from the call menu, and from a
+/// call answered on the phone's own call screen.
+enum CallJoining {
+    /// Returns whether the call connected.
+    @discardableResult
+    static func join(
+        roomId: String,
+        video: Bool,
+        matrixService: any MatrixServiceProtocol,
+        callManager: CallManager,
+        errorReporter: ErrorReporter
+    ) async -> Bool {
+        guard !callManager.hasActiveCall else { return false }
+        callManager.isPreparingCredentials = true
+        callManager.callRoomId = roomId
 
-            do {
-                let creds = try await matrixService.callCredentials(for: roomId)
-                try await viewModel.connect(
-                    url: creds.livekitURL,
-                    token: creds.token,
-                    sfuServiceURL: creds.sfuServiceURL,
-                    video: video
-                )
-                callManager.isPreparingCredentials = false
-            } catch {
-                errorReporter.report(.callFailed(error.localizedDescription))
-                await callManager.endCall()
-            }
+        guard let viewModel = await matrixService.makeCallViewModel(roomId: roomId) else {
+            callManager.isPreparingCredentials = false
+            callManager.callRoomId = nil
+            errorReporter.report(.callFailed(
+                "Plic could not tell whether this room is encrypted, so it did not start the call. Try again in a moment."
+            ))
+            return false
+        }
+        callManager.activeCallViewModel = viewModel
+
+        do {
+            let creds = try await matrixService.callCredentials(for: roomId)
+            try await viewModel.connect(
+                url: creds.livekitURL,
+                token: creds.token,
+                sfuServiceURL: creds.sfuServiceURL,
+                video: video
+            )
+            callManager.isPreparingCredentials = false
+            return true
+        } catch {
+            errorReporter.report(.callFailed(error.localizedDescription))
+            await callManager.endCall()
+            return false
         }
     }
 }
