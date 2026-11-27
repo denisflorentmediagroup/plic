@@ -15,10 +15,12 @@
 import RelayInterface
 import RelayKit
 import SwiftUI
+import UIKit
 import UserNotifications
 
 @main
 struct PlicApp: App {
+    @UIApplicationDelegateAdaptor(PlicAppDelegate.self) private var appDelegate
     @State private var matrixService = MatrixService()
     @State private var appActions = AppActions()
     @State private var composeDraftStore = ComposeDraftStore()
@@ -47,7 +49,10 @@ struct PlicApp: App {
                 .environment(\.callManager, callManager)
                 .environment(appActions)
                 .environment(conversationFocus)
-                .onChange(of: matrixService.authState) { _, state in
+                .onChange(of: matrixService.authState, initial: true) { _, state in
+                    if case .loggedIn = state {
+                        Task { await notifications.requestAuthorization() }
+                    }
                     if state == .loggedOut {
                         composeDraftStore.removeAll()
                         RoomBehaviorStore.shared.removeAll()
@@ -63,6 +68,17 @@ struct PlicApp: App {
                         appActions: appActions,
                         focus: conversationFocus,
                         callManager: callManager
+                    )
+                }
+                // Once both the account and Apple's device token are known,
+                // the homeserver learns where to send notifications.
+                .task(id: pusherRequest) {
+                    guard let pusherRequest else { return }
+                    try? await matrixService.registerPusher(
+                        pushkey: pusherRequest.deviceToken,
+                        appId: PushRegistration.appId,
+                        gatewayURL: PushRegistration.gatewayURL,
+                        deviceName: UIDevice.current.name
                     )
                 }
                 .onChange(of: badgeCount, initial: true) { _, count in
@@ -86,6 +102,13 @@ struct PlicApp: App {
                     matrixService.allowsShareSuggestions = notificationPreview != .nothing
                 }
         }
+    }
+
+    /// The account and device token a pusher is registered for.
+    private var pusherRequest: PusherRequest? {
+        guard case .loggedIn(let userId) = matrixService.authState,
+              let deviceToken = appDelegate.push.deviceToken else { return nil }
+        return PusherRequest(userId: userId, deviceToken: deviceToken)
     }
 
     /// The icon badge: every room's unread count that its notification mode
@@ -124,4 +147,9 @@ struct PlicApp: App {
         }
         PendingShareStore.remove(id: share.id)
     }
+}
+
+private struct PusherRequest: Equatable {
+    let userId: String
+    let deviceToken: String
 }

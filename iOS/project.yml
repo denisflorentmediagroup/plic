@@ -94,6 +94,8 @@ targets:
     entitlements:
       path: Plic/Plic.entitlements
       properties:
+        # Push notifications; an App Store build is re-signed for production.
+        aps-environment: development
         com.apple.security.application-groups:
           - group.7SM2WF75M4.im.plic
         keychain-access-groups:

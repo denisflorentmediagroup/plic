@@ -31,7 +31,8 @@ final class ConversationFocus {
 /// for iOS: a banner for each message the room's notification mode lets
 /// through, a ring for a direct call, a banner for a verification request,
 /// a reply typed into the banner, and the conversation opened on a tap.
-/// With the app closed nothing arrives: that needs push notifications.
+/// With the app closed, the homeserver's push notifications take over
+/// (see ``PushRegistration``).
 @Observable
 final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate {
     nonisolated static let verificationCategory = "VERIFICATION_REQUEST"
@@ -44,8 +45,8 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
     @ObservationIgnored private weak var focus: ConversationFocus?
     @ObservationIgnored private weak var callManager: CallManager?
 
-    /// Asks for permission, registers the banner actions, and listens to
-    /// the engine's message and call events.
+    /// Registers the banner actions and listens to the engine's message and
+    /// call events. Permission is asked once the user has signed in.
     func start(
         matrixService: MatrixService,
         appActions: AppActions,
@@ -59,7 +60,6 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
 
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
 
         let accept = UNNotificationAction(identifier: Self.acceptAction, title: "Accept", options: [.foreground])
         let reply = UNTextInputNotificationAction(
@@ -77,6 +77,15 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         matrixService.onCallStarted = { [weak self] room in
             Task { @MainActor in self?.announceCall(in: room) }
         }
+    }
+
+    /// Asks for permission to notify, the first time only, and once it is
+    /// given asks Apple for a device token so messages arrive with the app
+    /// closed.
+    func requestAuthorization() async {
+        let granted = (try? await UNUserNotificationCenter.current()
+            .requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        if granted { UIApplication.shared.registerForRemoteNotifications() }
     }
 
     /// Whether the user has this room in front of them.

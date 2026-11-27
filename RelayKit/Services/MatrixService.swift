@@ -305,12 +305,48 @@ public final class MatrixService: MatrixServiceProtocol {
         // old client while logout is still tearing down.
         authState = .loggedOut
 
+        await removePusher()
         try? await client?.logout()
         auth.clearSession()
         await teardown()
         await forgetShareTargets()
         // Room and user names from this session have no place in the next.
         _activityLog.clear()
+    }
+
+    // MARK: - Push Notifications
+
+    /// The pusher this session registered, so signing out can withdraw it.
+    @ObservationIgnored private var registeredPusher: PusherIdentifiers?
+
+    /// Asks the homeserver to send this device's notifications to a push
+    /// gateway, which hands each one to the device.
+    ///
+    /// Only the room and event IDs leave the homeserver: the device fetches
+    /// and decrypts the message itself. Registering again with the same
+    /// key replaces the earlier pusher, including one another account on
+    /// this device left behind.
+    public func registerPusher(pushkey: String, appId: String, gatewayURL: String, deviceName: String) async throws {
+        guard let client else { return }
+        let identifiers = PusherIdentifiers(pushkey: pushkey, appId: appId)
+        let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Plic"
+        try await client.setPusher(
+            identifiers: identifiers,
+            kind: .http(data: HttpPusherData(url: gatewayURL, format: .eventIdOnly, defaultPayload: nil)),
+            appDisplayName: appName,
+            deviceDisplayName: deviceName,
+            profileTag: nil,
+            lang: Locale.preferredLanguages.first ?? "en"
+        )
+        registeredPusher = identifiers
+    }
+
+    /// Withdraws the pusher, so the device stops being woken for an
+    /// account that left it.
+    private func removePusher() async {
+        guard let identifiers = registeredPusher else { return }
+        registeredPusher = nil
+        try? await client?.deletePusher(identifiers: identifiers)
     }
 
     /// Discards unreadable local data and returns to the login screen.
