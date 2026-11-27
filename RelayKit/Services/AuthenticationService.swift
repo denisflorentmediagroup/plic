@@ -369,6 +369,26 @@ final class AuthenticationService {
             return .noSavedSession
         }
 
+        #if os(iOS)
+        // On iPhone and iPad the keychain outlives the app: deleted and
+        // installed again, Plic finds the session but not the stores that
+        // held its encryption keys. Restored, the session would run without
+        // them, a device the user's others no longer trust. It is signed out
+        // instead, as far as the server can be reached, and forgotten; the
+        // user signs in again as a new device.
+        if !Self.hasLocalStoreData() {
+            activityLog?.log(
+                category: .auth, severity: .warning, source: "AuthenticationService",
+                summary: "Saved session has no local stores — signing it out",
+                metadata: ["userId": stored.userId]
+            )
+            await Self.signOut(stored)
+            KeychainService.delete()
+            KeychainService.deleteStoreKey()
+            return .noSavedSession
+        }
+        #endif
+
         // If the radio is off, don't even try `buildClient()` — well-known
         // discovery would just fail. Skip straight to offline-restore so
         // the user sees their cached data instead of the login screen.
@@ -613,6 +633,22 @@ final class AuthenticationService {
     }
 
     // MARK: - Private
+
+    #if os(iOS)
+    /// Signs a session out on its homeserver without building a client for
+    /// it, so the device it belongs to is removed. Best effort: offline, or
+    /// with a token already revoked, the device simply stays listed.
+    private static func signOut(_ stored: StoredSession) async {
+        guard let base = URL(string: stored.homeserverUrl) else { return }
+        var request = URLRequest(url: base.appending(path: "_matrix/client/v3/logout"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(stored.accessToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data("{}".utf8)
+        request.timeoutInterval = 10
+        _ = try? await URLSession.shared.data(for: request)
+    }
+    #endif
 
     private func saveSession(_ session: Session) {
         let stored = StoredSession(
