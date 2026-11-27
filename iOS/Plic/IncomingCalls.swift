@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import CallKit
+// CallKit calls back on its own queue with closures it does not mark Sendable.
+@preconcurrency import CallKit
 import PushKit
 import RelayInterface
 import RelayKit
@@ -122,8 +123,11 @@ final class IncomingCalls: NSObject, @preconcurrency CXProviderDelegate, @precon
         update.remoteHandle = CXHandle(type: .generic, value: roomId)
         calls[uuid] = Call(roomId: roomId, eventId: eventId, isVideo: update.hasVideo)
 
-        provider.reportNewIncomingCall(with: uuid, update: update) { [weak self] error in
-            if error != nil { self?.calls[uuid] = nil }
+        provider.reportNewIncomingCall(with: uuid, update: update) { error in
+            // CallKit answers on its own queue; the calls belong to the main actor.
+            if error != nil {
+                Task { @MainActor [weak self] in self?.calls[uuid] = nil }
+            }
             completion()
         }
 
