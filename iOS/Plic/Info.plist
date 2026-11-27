@@ -45,6 +45,10 @@
 	<string>Plic uses the microphone for calls and voice messages.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Plic opens your photo library only to send the pictures you choose.</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>INSendMessageIntent</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

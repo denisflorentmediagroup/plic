@@ -99,6 +99,8 @@ targets:
         aps-environment: development
         # A ringing call's banner gets through a Focus.
         com.apple.developer.usernotifications.time-sensitive: true
+        # Message banners show the sender's picture, as Messages does.
+        com.apple.developer.usernotifications.communication: true
         com.apple.security.application-groups:
           - group.7SM2WF75M4.im.plic
         keychain-access-groups:
@@ -132,6 +134,9 @@ targets:
         NSCameraUsageDescription: "Plic uses the camera for video calls and to take photos you send."
         NSMicrophoneUsageDescription: "Plic uses the microphone for calls and voice messages."
         NSPhotoLibraryUsageDescription: "Plic opens your photo library only to send the pictures you choose."
+        # The notification service extension shows messages as from a person.
+        NSUserActivityTypes:
+          - INSendMessageIntent
         NSFaceIDUsageDescription: "Plic can ask for Face ID before opening your conversations."
         CFBundleURLTypes:
           - CFBundleURLName: OAuth sign-in

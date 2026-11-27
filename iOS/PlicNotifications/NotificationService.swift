@@ -69,9 +69,14 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
                     finish(with: UNNotificationContent())
                     return
                 }
-                pending.withLock { pending in
-                    guard let content = pending?.content else { return }
+                let content = pending.withLock { pending -> UNMutableNotificationContent? in
+                    guard let content = pending?.content else { return nil }
                     message.apply(to: content)
+                    return content
+                }
+                if let content, let styled = await message.communicating(content, roomId: roomId) {
+                    finish(with: styled)
+                    return
                 }
             }
             finish()

@@ -27,6 +27,14 @@ struct NotificationMessage: Sendable {
     let isNoisy: Bool
     /// Set when the event is a call's notification rather than a message.
     var call: Call?
+    /// The user the notification is for.
+    var ownUserId = ""
+    /// The sender's and the room's pictures, for a banner shown as a message
+    /// from a person.
+    var senderImage: Data?
+    var roomImage: Data?
+    private var senderAvatarUrl: String?
+    private var roomAvatarUrl: String?
 
     /// A call that rings, or that rang and has stopped ringing.
     struct Call: Sendable {
@@ -119,6 +127,7 @@ struct NotificationMessage: Sendable {
                 return nil
             }
             var message = NotificationMessage(item)
+            message.ownUserId = stored.userId
             // Some servers send no name with the notification: the room's
             // member list has it, as the room list finds it, or failing that
             // the sender's profile.
@@ -129,6 +138,19 @@ struct NotificationMessage: Sendable {
                     message.author = name
                 }
             }
+            if preview != .nothing {
+                // As with the name, the room's member list or the sender's
+                // profile has the picture when the notification lacks it.
+                if message.senderAvatarUrl == nil {
+                    if let url = try? await client.getRoom(roomId: roomId)?.memberAvatarUrl(userId: message.senderId) {
+                        message.senderAvatarUrl = url
+                    } else {
+                        message.senderAvatarUrl = try? await client.getProfile(userId: message.senderId).avatarUrl
+                    }
+                }
+                message.senderImage = await thumbnail(message.senderAvatarUrl, client: client)
+                message.roomImage = await thumbnail(message.roomAvatarUrl, client: client)
+            }
             return message
         } catch {
             Logger(subsystem: "im.plic", category: "NotificationService")
@@ -137,8 +159,17 @@ struct NotificationMessage: Sendable {
         }
     }
 
+    /// A picture small enough for a banner, or nil when there is none or it
+    /// cannot be had.
+    private static func thumbnail(_ mxcURL: String?, client: Client) async -> Data? {
+        guard let mxcURL, let source = try? MediaSource.fromUrl(url: mxcURL) else { return nil }
+        return try? await client.getMediaThumbnail(mediaSource: source, width: 160, height: 160)
+    }
+
     private init(_ item: NotificationItem) {
         roomName = item.roomInfo.displayName
+        roomAvatarUrl = item.roomInfo.avatarUrl
+        senderAvatarUrl = item.senderInfo.avatarUrl
         isDirect = item.roomInfo.isDirect
         isNoisy = item.isNoisy ?? true
         switch item.event {
