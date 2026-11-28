@@ -59,12 +59,3 @@ extension Color {
 }
 
 typealias NSEdgeInsets = UIEdgeInsets
-
-/// The Mac timeline's table renderer is not used on iOS, which always draws
-/// the lazy stack; this proxy only lets the shared timeline view compile.
-final class TimelineTableProxy {
-    func setContentInsets(_ insets: UIEdgeInsets) {}
-    func scrollToBottom(animated: Bool) {}
-    func scrollToRow(id: String, animated: Bool) {}
-    func topVisibleEventId() -> String? { nil }
-}

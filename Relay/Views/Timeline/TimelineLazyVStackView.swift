@@ -145,7 +145,7 @@ struct TimelineLazyVStackView: View {
 
     var body: some View {
         ScrollView {
-            TimelineStack(spacing: 2) {
+            LazyVStack(spacing: 2) {
                 ForEach(rows) { row in
                     TimelineRowView(
                         row: row,
@@ -188,11 +188,6 @@ struct TimelineLazyVStackView: View {
         }
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
-        #if os(iOS)
-        // A conversation that does not fill the screen rests at the bottom,
-        // as in Messages.
-        .defaultScrollAnchor(.bottom, for: .alignment)
-        #endif
         .environment(\.timelineActions, actions)
         .onTapGesture {
             if swipeState.isLocked { dismissSwipeActionBar() }
@@ -206,13 +201,7 @@ struct TimelineLazyVStackView: View {
             // bottom content inset (compose bar dead space). Using
             // contentSize rather than contentSize + contentInsets.bottom
             // means we're checking proximity to real messages, not padding.
-            #if os(iOS)
-            // iOS leaves the insets out of the container: the content's
-            // visible bottom is the visible rect's, above the bottom inset.
-            let visibleBottom = geometry.visibleRect.maxY - geometry.contentInsets.bottom
-            #else
             let visibleBottom = geometry.contentOffset.y + geometry.containerSize.height
-            #endif
             let distanceFromContent = max(0, geometry.contentSize.height - visibleBottom)
             return ScrollMetrics(
                 nearBottom: distanceFromContent < 100,
@@ -348,15 +337,6 @@ struct TimelineLazyVStackView: View {
     }
     #endif
 }
-
-#if os(iOS)
-/// iOS lays every row out: a lazy stack estimates the rows it has not
-/// measured, and a conversation opened on that estimate would land short of
-/// its latest message.
-private typealias TimelineStack<Content: View> = VStack<Content>
-#else
-private typealias TimelineStack<Content: View> = LazyVStack<Content>
-#endif
 
 // MARK: - Scroll Metrics
 

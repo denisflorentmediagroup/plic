@@ -101,6 +101,11 @@ struct TimelineRowView: View, Equatable {
     private var message: TimelineMessage { row.message }
     private var info: MessageGroupInfo { row.info }
 
+    #if os(iOS)
+    /// Set by the upside-down table, which shows the menu itself.
+    @Environment(\.timelineMenuIsTheTables) private var menuIsTheTables
+    #endif
+
     /// Whether this row should animate in.
     private var shouldAnimate: Bool { isNewlyAppended && !didAppear }
 
@@ -172,9 +177,13 @@ struct TimelineRowView: View, Equatable {
             .id(message.id)
             .help(message.formattedTime)
             .onAppear { onAppear(row) }
+            #if os(iOS)
+            .modifier(MessageMenu(isEnabled: !menuIsTheTables) { contextMenu })
+            #else
             .contextMenu {
                 contextMenu
             }
+            #endif
             .messageHighlight(isHighlighted) {
                 actions.highlightDismissed()
             }
@@ -516,3 +525,24 @@ private func previewRow(_ message: TimelineMessage, info: MessageGroupInfo = .de
     .padding()
     .frame(width: 500)
 }
+
+#if os(iOS)
+extension EnvironmentValues {
+    /// Whether the table around the rows shows their menu, so the rows do not.
+    @Entry var timelineMenuIsTheTables = false
+}
+
+/// The message's context menu, unless the table shows it instead.
+private struct MessageMenu<Menu: View>: ViewModifier {
+    let isEnabled: Bool
+    @ViewBuilder let menu: () -> Menu
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.contextMenu { menu() }
+        } else {
+            content
+        }
+    }
+}
+#endif
