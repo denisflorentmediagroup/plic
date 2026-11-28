@@ -151,6 +151,9 @@ final class TimelineTableViewController: UIViewController, UITableViewDelegate {
     // MARK: - Rows
 
     func updateRows(_ newRows: [MessageRow], typingIndicatorShown: Bool) {
+        // The first rows arrive before the table is shown: the data source is
+        // made with the view.
+        loadViewIfNeeded()
         if typingIndicatorShown != self.typingIndicatorShown {
             self.typingIndicatorShown = typingIndicatorShown
             applyInsets()
