@@ -138,6 +138,11 @@ struct TimelineView: View { // swiftlint:disable:this type_body_length
             for: viewModel.messages,
             hasReachedStart: viewModel.hasReachedStart
         ))
+        #if os(iOS)
+        // A room already loaded, visited or loaded ahead of time, shows from
+        // its first frame.
+        _isTimelineReady = State(initialValue: !viewModel.messages.isEmpty)
+        #endif
     }
 
     /// Number of membership events observed in the timeline, used to trigger
@@ -401,8 +406,10 @@ struct TimelineView: View { // swiftlint:disable:this type_body_length
             // Always load the live timeline first — it is reliable and fast.
             await viewModel.loadTimeline()
             #if os(iOS)
-            await waitForTimelineToSettle()
-            isTimelineReady = true
+            if !isTimelineReady {
+                await waitForTimelineToSettle()
+                isTimelineReady = true
+            }
             #endif
 
             // If the user has opted out of "always load newest", focus on

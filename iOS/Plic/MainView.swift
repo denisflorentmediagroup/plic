@@ -67,11 +67,21 @@ struct MainView: View {
         .onChange(of: selectedRoomId, initial: true) { _, roomId in
             conversationFocus.roomId = roomId
         }
-        .onChange(of: selectedRoomId) { oldRoomId, _ in
+        // A room left stays loaded, within the timeline cache, so it opens
+        // again at once.
+        .onChange(of: selectedRoomId) {
             openThread = nil
-            if let oldRoomId {
-                matrixService.suspendTimeline(roomId: oldRoomId)
-            }
+        }
+        // Once the rooms are known, the latest ones and those with unread
+        // messages load in the background, so they open at once too.
+        .task(id: matrixService.rooms.isEmpty) {
+            guard !matrixService.rooms.isEmpty else { return }
+            let rooms = matrixService.rooms.filter { !$0.isSpace && !$0.isInvited }
+            let unread = rooms.filter { $0.notificationCount > 0 }.map(\.id)
+            let recent = rooms.prefix(6).map(\.id)
+            var ids: [String] = []
+            for id in recent + unread where !ids.contains(id) { ids.append(id) }
+            await matrixService.prewarmTimelines(roomIds: ids)
         }
         // Initial too: a share picked up at launch sets it before this view exists.
         .onChange(of: appActions.pendingRoomId, initial: true) { _, roomId in

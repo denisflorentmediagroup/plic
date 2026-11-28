@@ -797,6 +797,18 @@ public final class MatrixService: MatrixServiceProtocol {
         return vm
     }
 
+    #if os(iOS)
+    public func prewarmTimelines(roomIds: [String]) async {
+        // Leaves a place free, so the room on screen is never the one evicted.
+        let free = timelineCacheCapacity - timelineViewModels.count - 1
+        let missing = roomIds.filter { timelineViewModels[$0] == nil }.prefix(max(0, free))
+        for roomId in missing {
+            guard let vm = makeTimelineViewModel(roomId: roomId) as? TimelineViewModel else { continue }
+            await vm.loadTimeline()
+        }
+    }
+    #endif
+
     public func makeThreadTimelineViewModel(roomId: String) -> (any TimelineViewModelProtocol)? {
         guard let room = room(id: roomId) else { return nil }
         return TimelineViewModel(
