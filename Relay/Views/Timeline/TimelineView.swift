@@ -84,6 +84,12 @@ struct TimelineView: View { // swiftlint:disable:this type_body_length
     @State private var displayedTypingUsers: [TypingUser] = []
     @State private var isTypingRevealed = false
     @State private var pendingScrollToBottom = false
+    #if os(iOS)
+    /// Whether the conversation has loaded and can be shown. Until then it
+    /// is not built at all, so it appears once, already at its latest
+    /// messages, as in any chat app, instead of moving while it fills.
+    @State private var isTimelineReady = false
+    #endif
     @State private var showUnreadMarker = true
     @State private var unreadMarkerDismissTask: Task<Void, Never>?
     @State private var fullyReadDebounceTask: Task<Void, Never>?
@@ -394,6 +400,10 @@ struct TimelineView: View { // swiftlint:disable:this type_body_length
 
             // Always load the live timeline first — it is reliable and fast.
             await viewModel.loadTimeline()
+            #if os(iOS)
+            await waitForTimelineToSettle()
+            isTimelineReady = true
+            #endif
 
             // If the user has opted out of "always load newest", focus on
             // their last-read position using focusOnEvent (which properly
@@ -421,10 +431,12 @@ struct TimelineView: View { // swiftlint:disable:this type_body_length
                     }
                     isNearBottom = false
                 } else if timelineUseLazyVStack {
+                    #if os(macOS)
                     // Let the onChange(of: messagesVersion) handler perform
                     // the scroll reactively once fresh diffs arrive, instead
                     // of racing layout with a fixed delay.
                     pendingScrollToBottom = true
+                    #endif
                 }
             }
 
@@ -712,42 +724,33 @@ struct TimelineView: View { // swiftlint:disable:this type_body_length
         DeliveredNotifications.remove(forRoom: roomId)
     }
 
+    #if os(iOS)
+    /// Waits until the rows stop changing: the cached messages, then the
+    /// ones the first sync brings. Bounded, so a slow server still shows
+    /// what there is.
+    private func waitForTimelineToSettle() async {
+        let deadline = ContinuousClock.now + .seconds(1.5)
+        var version = viewModel.messagesVersion
+        while ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(150))
+            if viewModel.messagesVersion == version, !viewModel.isLoading { return }
+            version = viewModel.messagesVersion
+        }
+    }
+    #endif
+
     @ViewBuilder
     private var timelineRenderer: some View {
-        if timelineUseLazyVStack {
-            TimelineLazyVStackView(
-                rows: cachedMessageRows,
-                showUnreadMarker: showUnreadMarker,
-                firstUnreadMessageId: viewModel.firstUnreadMessageId,
-                highlightedMessageId: highlightedMessageId,
-                showURLPreviews: showURLPreviews,
-                actions: timelineActionsRef,
-                onNearBottomChanged: { nearBottom in
-                    isNearBottom = nearBottom
-                    markAsReadIfNeeded()
-                },
-                onPaginateBackward: {
-                    guard !viewModel.isLoadingMore, !viewModel.hasReachedStart else { return }
-                    Task { await viewModel.loadMoreHistory() }
-                },
-                onPaginateForward: { Task { await viewModel.loadMoreFuture() } },
-                onVisibleMessagesChanged: { visibleIDs in
-                    guard let newestVisibleID = visibleIDs.last,
-                          let row = cachedMessageRows.first(where: { $0.id == newestVisibleID })
-                    else { return }
-                    advanceFullyReadMarker(to: row.message.eventID)
-                },
-                onScrollSettled: { markAsReadIfNeeded() },
-                isLoadingMore: viewModel.isLoadingMore,
-                hasReachedEnd: viewModel.hasReachedEnd,
-                isLive: viewModel.timelineFocus == .live,
-                bottomContentMargin: composeBarHeight + 4,
-                topContentMargin: identityBannerHeight,
-                typingIndicatorShown: isTypingRevealed,
-                scrollPosition: $lazyVStackScrollPosition
-            )
+        #if os(iOS)
+        if !isTimelineReady {
+            Color.clear
         } else {
-            #if os(macOS)
+            lazyTimeline
+        }
+        #else
+        if timelineUseLazyVStack {
+            lazyTimeline
+        } else {
             TimelineTableViewRepresentable(
                 rows: cachedMessageRows,
                 hasReachedEnd: viewModel.hasReachedEnd,
@@ -771,8 +774,42 @@ struct TimelineView: View { // swiftlint:disable:this type_body_length
                 scrollProxy: tableProxy
             )
             .ignoresSafeArea()
-            #endif
         }
+        #endif
+    }
+
+    private var lazyTimeline: some View {
+        TimelineLazyVStackView(
+            rows: cachedMessageRows,
+            showUnreadMarker: showUnreadMarker,
+            firstUnreadMessageId: viewModel.firstUnreadMessageId,
+            highlightedMessageId: highlightedMessageId,
+            showURLPreviews: showURLPreviews,
+            actions: timelineActionsRef,
+            onNearBottomChanged: { nearBottom in
+                isNearBottom = nearBottom
+                markAsReadIfNeeded()
+            },
+            onPaginateBackward: {
+                guard !viewModel.isLoadingMore, !viewModel.hasReachedStart else { return }
+                Task { await viewModel.loadMoreHistory() }
+            },
+            onPaginateForward: { Task { await viewModel.loadMoreFuture() } },
+            onVisibleMessagesChanged: { visibleIDs in
+                guard let newestVisibleID = visibleIDs.last,
+                      let row = cachedMessageRows.first(where: { $0.id == newestVisibleID })
+                else { return }
+                advanceFullyReadMarker(to: row.message.eventID)
+            },
+            onScrollSettled: { markAsReadIfNeeded() },
+            isLoadingMore: viewModel.isLoadingMore,
+            hasReachedEnd: viewModel.hasReachedEnd,
+            isLive: viewModel.timelineFocus == .live,
+            bottomContentMargin: composeBarHeight + 4,
+            topContentMargin: identityBannerHeight,
+            typingIndicatorShown: isTypingRevealed,
+            scrollPosition: $lazyVStackScrollPosition
+        )
     }
 
     @ViewBuilder
