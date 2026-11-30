@@ -20,11 +20,11 @@ import AVFAudio
 /// in any chat app, and recording takes the microphone. A call holds the
 /// session itself: nothing here touches it then.
 enum AudioSession {
-    /// Before a voice message or an audio file plays.
-    static func beginPlayback() {
+    /// Before a voice message, an audio file or a video plays.
+    static func beginPlayback(_ mode: AVAudioSession.Mode = .spokenAudio) {
         let session = AVAudioSession.sharedInstance()
         guard !isInCall(session) else { return }
-        try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+        try? session.setCategory(.playback, mode: mode, options: [.duckOthers])
         try? session.setActive(true)
     }
 

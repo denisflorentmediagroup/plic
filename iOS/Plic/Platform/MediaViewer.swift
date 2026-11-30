@@ -177,11 +177,14 @@ private struct VideoViewer: View {
             .onAppear {
                 let player = AVPlayer(playerItem: AVPlayerItem(asset: source.asset))
                 self.player = player
+                // A video's sound plays whatever the silent switch, as in Photos.
+                AudioSession.beginPlayback(.moviePlayback)
                 player.play()
             }
             .onDisappear {
                 player?.pause()
                 player?.replaceCurrentItem(with: nil)
+                AudioSession.end()
             }
     }
 }
