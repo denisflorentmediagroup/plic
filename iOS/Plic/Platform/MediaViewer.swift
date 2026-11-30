@@ -82,8 +82,40 @@ private struct ViewerChrome: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
                     }
+                    ToolbarItem(placement: .topBarLeading) {
+                        ShareButton(title: title, page: page)
+                    }
                 }
         }
+    }
+}
+
+/// Shares what is shown, or saves it: to Photos, to Files, to another app.
+private struct ShareButton: View {
+    let title: String
+    let page: ViewerPage
+
+    var body: some View {
+        switch page {
+        case .image(let image):
+            let picture = Image(uiImage: image)
+            ShareLink(item: picture, preview: SharePreview(title, image: picture))
+        case .pdf(let document):
+            if let data = document.dataRepresentation() {
+                ShareLink(item: SharedPDF(data: data), preview: SharePreview(title))
+            }
+        case .video:
+            EmptyView()
+        }
+    }
+}
+
+/// A received PDF, handed over as the document itself.
+private struct SharedPDF: Transferable {
+    let data: Data
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .pdf) { $0.data }
     }
 }
 

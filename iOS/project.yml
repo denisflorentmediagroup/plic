@@ -134,6 +134,7 @@ targets:
         NSCameraUsageDescription: "Plic uses the camera for video calls and to take photos you send."
         NSMicrophoneUsageDescription: "Plic uses the microphone for calls and voice messages."
         NSPhotoLibraryUsageDescription: "Plic opens your photo library only to send the pictures you choose."
+        NSPhotoLibraryAddUsageDescription: "Plic saves to your photo library only the pictures you choose to save."
         # The notification service extension shows messages as from a person.
         NSUserActivityTypes:
           - INSendMessageIntent

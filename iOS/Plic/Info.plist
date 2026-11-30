@@ -43,6 +43,8 @@
 	<string>Copyright © 2026 Denis Florent Media Group SRL. All rights reserved. Portions copyright © 2026 the Relay contributors, licensed under Apache 2.0.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Plic uses the microphone for calls and voice messages.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Plic saves to your photo library only the pictures you choose to save.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Plic opens your photo library only to send the pictures you choose.</string>
 	<key>NSUserActivityTypes</key>
