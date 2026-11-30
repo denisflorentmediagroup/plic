@@ -26,8 +26,14 @@ struct RoomListRow: View {
     private static let compactThreshold: CGFloat = 100
 
     private var isCompact: Bool {
+        #if os(iOS)
+        // The room list is never that narrow on iPhone or iPad, and a row
+        // not yet measured would start out compact, then grow.
+        return false
+        #else
         let effectiveWidth = hasSpaceRail ? rowWidth : rowWidth - SpaceRail.width
         return effectiveWidth < Self.compactThreshold
+        #endif
     }
 
     /// Whether the room name should appear bold (has notification-worthy unread activity).
@@ -119,6 +125,14 @@ struct RoomListRow: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.tail)
+                    } else {
+                        #if os(iOS)
+                        // The line the last message will take, so the row
+                        // does not grow when it arrives.
+                        Text(verbatim: " ")
+                            .font(.subheadline)
+                            .accessibilityHidden(true)
+                        #endif
                     }
 
                     Spacer()

@@ -34,6 +34,18 @@ struct RoomListView: View {
     @State private var verificationItem: VerificationItem?
     @State private var inviteToDecline: RoomSummary?
     @State private var showDeclineConfirmation = false
+    #if os(iOS)
+    @State private var hasShownRooms = false
+    #endif
+
+    /// How the rows move as rooms come, go and change places.
+    private var listAnimation: Animation? {
+        #if os(iOS)
+        hasShownRooms ? .default : nil
+        #else
+        .default
+        #endif
+    }
 
     var body: some View {
         // Compute filtered results once per body evaluation to avoid
@@ -126,8 +138,15 @@ struct RoomListView: View {
                 }
             }
         }
-        .animation(.default, value: pinned.map(\.id))
-        .animation(.default, value: unpinned.map(\.id))
+        .animation(listAnimation, value: pinned.map(\.id))
+        .animation(listAnimation, value: unpinned.map(\.id))
+        #if os(iOS)
+        // The rooms the list opens with appear in place; only the changes
+        // that follow move.
+        .onChange(of: filtered.isEmpty, initial: true) { _, isEmpty in
+            if !isEmpty { hasShownRooms = true }
+        }
+        #endif
         .animation(.default, value: invites.map(\.id))
         .focusSectionOnMac()
         .toolbar {

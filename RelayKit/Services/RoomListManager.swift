@@ -124,12 +124,20 @@ final class RoomListManager {
         _ = handle.controller().setFilter(kind: .all(filters: [.nonLeft, .nonSpace]))
         entriesHandle = handle
 
+        #if os(iOS)
+        // Only once the first rooms are in, so the list does not show
+        // itself empty for an instant before they arrive.
+        #else
         hasLoadedRooms = true
+        #endif
 
         entriesTask = Task { [weak self] in
             for await updates in entriesStream {
                 guard let self else { break }
                 self.applyEntryUpdates(updates)
+                #if os(iOS)
+                self.hasLoadedRooms = true
+                #endif
             }
         }
     }
