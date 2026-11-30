@@ -19,23 +19,24 @@ function pemToDer(pem) {
   return Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
 }
 
-let cached;
+/** The token signed with each key, by key ID. */
+const cached = new Map();
 
 /**
- * The provider token, signed again every 50 minutes: Apple refuses one
- * older than an hour, and one renewed more often than every 20 minutes.
+ * The provider token for one key, signed again every 50 minutes: Apple
+ * refuses one older than an hour, and one renewed more often than every
+ * 20 minutes.
  */
-export async function providerToken(env, now = Date.now()) {
-  if (cached && cached.keyId === env.APNS_KEY_ID && now - cached.issuedAt < 50 * 60 * 1000) {
-    return cached.token;
-  }
-  const header = base64url(encoder.encode(JSON.stringify({ alg: "ES256", kid: env.APNS_KEY_ID })));
+export async function providerToken({ keyId, privateKey, teamId }, now = Date.now()) {
+  const entry = cached.get(keyId);
+  if (entry && now - entry.issuedAt < 50 * 60 * 1000) return entry.token;
+  const header = base64url(encoder.encode(JSON.stringify({ alg: "ES256", kid: keyId })));
   const claims = base64url(encoder.encode(JSON.stringify({
-    iss: env.APNS_TEAM_ID,
+    iss: teamId,
     iat: Math.floor(now / 1000),
   })));
   const key = await crypto.subtle.importKey(
-    "pkcs8", pemToDer(env.APNS_PRIVATE_KEY),
+    "pkcs8", pemToDer(privateKey),
     { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"],
   );
   // WebCrypto returns the raw r‖s pair a JWT expects.
@@ -43,13 +44,14 @@ export async function providerToken(env, now = Date.now()) {
     { name: "ECDSA", hash: "SHA-256" }, key, encoder.encode(`${header}.${claims}`),
   );
   const token = `${header}.${claims}.${base64url(new Uint8Array(signature))}`;
-  cached = { token, keyId: env.APNS_KEY_ID, issuedAt: now };
+  cached.set(keyId, { token, issuedAt: now });
   return token;
 }
 
-/** Forgets the cached token, after Apple refused it. */
-export function forgetProviderToken() {
-  cached = undefined;
+/** Forgets a key's cached token after Apple refused it, or every key's. */
+export function forgetProviderToken(keyId) {
+  if (keyId === undefined) cached.clear();
+  else cached.delete(keyId);
 }
 
 /** Reasons for which the device will never accept this app's notifications again. */

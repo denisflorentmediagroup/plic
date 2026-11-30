@@ -22,7 +22,7 @@ const deviceToken = "a".repeat(64);
 test("the provider token is an ES256 JWT that verifies with the key", async () => {
   forgetProviderToken();
   const { pem, publicKey } = await testKey();
-  const token = await providerToken({ APNS_KEY_ID: "KEY123", APNS_TEAM_ID: "TEAM45", APNS_PRIVATE_KEY: pem }, 1_800_000_000_000);
+  const token = await providerToken({ keyId: "KEY123", teamId: "TEAM45", privateKey: pem }, 1_800_000_000_000);
   const [header, claims, signature] = token.split(".");
   assert.deepEqual(decode(header), { alg: "ES256", kid: "KEY123" });
   assert.deepEqual(decode(claims), { iss: "TEAM45", iat: 1_800_000_000 });
@@ -52,10 +52,15 @@ test("a count update sets the badge alone", () => {
   assert.deepEqual(apnsRequest({ counts: { unread: 0 } }), { priority: 5, payload: { aps: { badge: 0 } } });
 });
 
-test("devices route to their environment, and gone or foreign ones are rejected", async () => {
+test("devices route to their environment, signed with its key, and gone or foreign ones are rejected", async () => {
   forgetProviderToken();
-  const { pem } = await testKey();
-  const env = { APNS_KEY_ID: "K", APNS_TEAM_ID: "T", APNS_TOPIC: "im.plic", APNS_PRIVATE_KEY: pem };
+  const sandbox = await testKey();
+  const production = await testKey();
+  const env = {
+    APNS_TEAM_ID: "T", APNS_TOPIC: "im.plic",
+    APNS_SANDBOX_KEY_ID: "SANDBOX", APNS_SANDBOX_PRIVATE_KEY: sandbox.pem,
+    APNS_PRODUCTION_KEY_ID: "PRODUCTION", APNS_PRODUCTION_PRIVATE_KEY: production.pem,
+  };
   const sent = [];
   const send = async (request) => {
     sent.push(request);
@@ -71,6 +76,7 @@ test("devices route to their environment, and gone or foreign ones are rejected"
     ],
   }, env, send);
   assert.deepEqual(sent.map((r) => r.host), ["https://api.push.apple.com", "https://api.sandbox.push.apple.com"]);
+  assert.deepEqual(sent.map((r) => decode(r.token.split(".")[0]).kid), ["PRODUCTION", "SANDBOX"]);
   assert.deepEqual(rejected.sort(), ["b".repeat(64), "c".repeat(64), "not a token"].sort());
 });
 

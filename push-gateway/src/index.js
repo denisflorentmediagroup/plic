@@ -15,11 +15,24 @@
 
 import { forgetProviderToken, providerToken, sendToAPNs } from "./apns.js";
 
-/** Plic's app IDs, and the Apple environment each one's device tokens belong to. */
-export const APNS_HOSTS = {
-  "im.plic.ios": "https://api.push.apple.com",
-  "im.plic.ios.dev": "https://api.sandbox.push.apple.com",
+/**
+ * Plic's app IDs, the Apple environment each one's device tokens belong
+ * to, and the prefix of the secrets that hold that environment's key: each
+ * environment has an APNs key of its own.
+ */
+export const ENVIRONMENTS = {
+  "im.plic.ios": { host: "https://api.push.apple.com", secrets: "APNS_PRODUCTION" },
+  "im.plic.ios.dev": { host: "https://api.sandbox.push.apple.com", secrets: "APNS_SANDBOX" },
 };
+
+/** The key that signs for an environment, from the Worker's secrets. */
+function keyFor(environment, env) {
+  return {
+    keyId: env[`${environment.secrets}_KEY_ID`],
+    privateKey: env[`${environment.secrets}_PRIVATE_KEY`],
+    teamId: env.APNS_TEAM_ID,
+  };
+}
 
 /** A device token, as the app registers it: hexadecimal. */
 const DEVICE_TOKEN = /^[0-9a-f]{64,200}$/i;
@@ -68,20 +81,21 @@ export function apnsRequest(notification) {
 export async function notify(notification, env, send = sendToAPNs) {
   const devices = notification.devices.slice(0, MAX_DEVICES);
   const request = apnsRequest(notification);
-  const token = await providerToken(env);
   const rejected = [];
   await Promise.all(devices.map(async (device) => {
-    const host = APNS_HOSTS[device?.app_id];
+    const environment = ENVIRONMENTS[device?.app_id];
     const pushkey = device?.pushkey;
-    if (!host || typeof pushkey !== "string" || !DEVICE_TOKEN.test(pushkey)) {
+    if (!environment || typeof pushkey !== "string" || !DEVICE_TOKEN.test(pushkey)) {
       if (typeof pushkey === "string") rejected.push(pushkey);
       return;
     }
-    const result = await send({ host, deviceToken: pushkey, topic: env.APNS_TOPIC, token, ...request });
+    const key = keyFor(environment, env);
+    const token = await providerToken(key);
+    const result = await send({ host: environment.host, deviceToken: pushkey, topic: env.APNS_TOPIC, token, ...request });
     if (!result.ok) {
       // The reason only: no token, no room, nothing that identifies anyone.
       console.log(`APNs ${result.status} ${result.reason ?? ""} (${device.app_id})`);
-      if (result.status === 403) forgetProviderToken();
+      if (result.status === 403) forgetProviderToken(key.keyId);
       if (result.gone) rejected.push(pushkey);
     }
   }));

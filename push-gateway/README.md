@@ -22,14 +22,18 @@ drops them.
 
 ```sh
 npm test                                   # node --test, no dependencies
-npx wrangler secret put APNS_KEY_ID        # the .p8 key's ID
-npx wrangler secret put APNS_PRIVATE_KEY < AuthKey_XXXXXXXXXX.p8
+npx wrangler secret put APNS_SANDBOX_KEY_ID          # the sandbox key's ID
+npx wrangler secret put APNS_SANDBOX_PRIVATE_KEY < AuthKey_SANDBOX.p8
+npx wrangler secret put APNS_PRODUCTION_KEY_ID       # the production key's ID
+npx wrangler secret put APNS_PRODUCTION_PRIVATE_KEY < AuthKey_PRODUCTION.p8
 npx wrangler deploy
 ```
 
-The key is an APNs authentication key from the Apple Developer account
-(Certificates, Identifiers & Profiles › Keys, with Apple Push Notifications
-service enabled). It never goes into the repository.
+Each environment has its own APNs authentication key, from the Apple
+Developer account (Certificates, Identifiers & Profiles › Keys, Apple Push
+Notifications service, scoped to that environment and the `im.plic`
+topic). Development builds use the sandbox key, App Store builds the
+production one. The keys never go into the repository.
 
 The Worker logs APNs failures with their status and reason only: no device
 token, room or event.
