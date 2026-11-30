@@ -124,7 +124,9 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        ITSAppUsesNonExemptEncryption: true
+        # Only the open-source, publicly available encryption of the Matrix
+        # SDK (vodozemac, standard algorithms), declared as Element X does.
+        ITSAppUsesNonExemptEncryption: false
         # A call keeps its audio when the screen locks or another app comes up.
         UIBackgroundModes:
           - audio
