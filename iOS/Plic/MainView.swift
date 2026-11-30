@@ -178,7 +178,7 @@ struct MainView: View {
                     appActions.showCreateSpace = true
                 }
             } label: {
-                Label("Account and Spaces", systemImage: "person.crop.circle")
+                AccountAvatar()
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
@@ -393,5 +393,25 @@ private struct SettingsSheet: View {
                 }
             }
         }
+    }
+}
+
+/// The account's own photo, or its initials, on the button that opens the
+/// account and spaces menu, as Messages and Mail show the person signed in.
+private struct AccountAvatar: View {
+    @Environment(\.matrixService) private var matrixService
+    @State private var name = ""
+    @State private var avatarURL: String?
+
+    var body: some View {
+        AvatarView(name: name.isEmpty ? (matrixService.userId() ?? "?") : name,
+                   mxcURL: avatarURL, size: 30, colorID: matrixService.userId())
+            .accessibilityLabel("Account and Spaces")
+            // Again as sync comes and goes, so a photo changed in the
+            // settings or on another device shows up.
+            .task(id: matrixService.syncState) {
+                name = await matrixService.userDisplayName() ?? ""
+                avatarURL = await matrixService.userAvatarURL()
+            }
     }
 }
