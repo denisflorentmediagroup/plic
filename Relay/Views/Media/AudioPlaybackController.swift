@@ -113,6 +113,9 @@ final class AudioPlaybackController {
             engine.pause()
             isPlaying = false
             ticker?.cancel()
+            #if os(iOS)
+            AudioSession.end()
+            #endif
             return
         }
 
@@ -187,12 +190,18 @@ final class AudioPlaybackController {
                 // the Mac from sleeping when idle. Pausing releases both.
                 self.engine.pause()
                 self.isPlaying = false
+                #if os(iOS)
+                AudioSession.end()
+                #endif
                 // Leave the playhead at the end so the waveform reads as complete
                 // rather than snapping back the instant the sound stops.
                 self.currentTime = self.duration
             }
         }
 
+        #if os(iOS)
+        AudioSession.beginPlayback()
+        #endif
         do {
             if !engine.isRunning { try engine.start() }
         } catch {

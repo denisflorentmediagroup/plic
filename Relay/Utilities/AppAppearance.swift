@@ -47,4 +47,14 @@ enum AppAppearance: String, CaseIterable, Identifiable {
 
     /// Whether the window is see-through, with a Liquid Glass backdrop.
     var usesGlass: Bool { self == .glass }
+
+    /// The modes offered. A see-through window is the Mac's: on iPhone and
+    /// iPad, Liquid Glass would only be Dark under another name.
+    static var available: [AppAppearance] {
+        #if os(iOS)
+        [.system, .light, .dark]
+        #else
+        allCases
+        #endif
+    }
 }

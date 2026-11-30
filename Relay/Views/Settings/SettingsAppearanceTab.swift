@@ -32,7 +32,7 @@ struct SettingsAppearanceTab: View {
             Section {
                 HStack(spacing: 12) {
                     Spacer()
-                    ForEach(AppAppearance.allCases) { mode in
+                    ForEach(AppAppearance.available) { mode in
                         AppearanceOption(
                             mode: mode,
                             isSelected: appearanceMode == mode

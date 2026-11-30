@@ -94,6 +94,9 @@ final class VoiceRecorder {
     func start() -> Bool {
         stopTicking()
 
+        #if os(iOS)
+        AudioSession.beginRecording()
+        #endif
         let permission = AVCaptureDevice.authorizationStatus(for: .audio)
         Self.logger.info("Starting recording; microphone authorization = \(permission.rawValue)")
 
@@ -211,6 +214,9 @@ final class VoiceRecorder {
         // whose encoder quit early.
         let length = duration
         recorder.stop()
+        #if os(iOS)
+        AudioSession.end()
+        #endif
         isRecording = false
         self.recorder = nil
 

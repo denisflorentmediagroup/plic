@@ -35,6 +35,7 @@ struct PlicApp: App {
     @AppStorage(AppLock.key) private var requireAuthentication = false
     private let push = PushRegistration.shared
     @AppStorage(NotificationPreview.key) private var notificationPreview = NotificationPreview.standard
+    @AppStorage("appearance.mode") private var appearanceMode: AppAppearance = .system
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -134,6 +135,19 @@ struct PlicApp: App {
                     // of pushed messages, under the same setting.
                     UserDefaults(suiteName: AppGroup.identifier)?
                         .set(notificationPreview.rawValue, forKey: NotificationPreview.key)
+                }
+                // Set on the windows themselves, so sheets, alerts and the app
+                // lock follow, and so Auto gives the choice back to the system
+                // at once.
+                .onChange(of: appearanceMode, initial: true) { _, mode in
+                    let style: UIUserInterfaceStyle = switch mode.colorScheme {
+                    case .light: .light
+                    case .dark: .dark
+                    default: .unspecified
+                    }
+                    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                        for window in scene.windows { window.overrideUserInterfaceStyle = style }
+                    }
                 }
         }
         .commands { PlicCommands(appActions: appActions) }
