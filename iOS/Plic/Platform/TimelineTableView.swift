@@ -224,8 +224,10 @@ final class TimelineTableViewController: UIViewController, UITableViewDelegate {
     private func applyInsets() {
         // The table ends above the bottom safe area, which the keyboard,
         // when up, covers too.
+        // The last message stands as far above the compose bar as it
+        // stands below the message before it.
         let below = max(0, keyboardOverlap - view.safeAreaInsets.bottom) + barInsets.bottom
-            + (typingIndicatorShown ? 44 : 0)
+            + (typingIndicatorShown ? 44 : 0) + 7
         // The table starts below the title bar: only the banner is above.
         let above = barInsets.top
         let wasAtBottom = isNearBottom
