@@ -340,6 +340,20 @@ final class ComposeInputTextView: UITextView {
         setNeedsDisplay()
     }
 
+    /// The size the placeholder was last drawn at.
+    private var drawnSize = CGSize.zero
+
+    /// Draws the placeholder again whenever the field changes size: a
+    /// drawing made at one height is otherwise stretched to the next, as
+    /// when the field shrinks after a long message is sent.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.size != drawnSize {
+            drawnSize = bounds.size
+            setNeedsDisplay()
+        }
+    }
+
     /// Draws the placeholder where the first line of text starts, so the
     /// caret sits on it.
     override func draw(_ rect: CGRect) {
