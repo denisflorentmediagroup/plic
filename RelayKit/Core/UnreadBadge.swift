@@ -14,36 +14,33 @@
 
 import Foundation
 
-/// The conversations the iOS icon badge counts, kept in the app group.
+/// The unread messages the iOS icon badge counts, conversation by
+/// conversation, kept in the app group.
 ///
 /// The homeserver's own count takes in what it cannot read — reactions and
-/// edits in encrypted rooms among them — so the badge would show a
-/// conversation the app shows as read. The app writes the conversations it
-/// counts; the notification service extension adds the one a new message
-/// arrives in.
+/// edits in encrypted rooms among them — so the badge would count messages
+/// the app shows as read. The app writes the messages it counts; the
+/// notification service extension adds each new one it shows.
 public enum UnreadBadge: Sendable {
-    nonisolated private static let key = "badge.unreadRooms"
+    nonisolated private static let key = "badge.unreadMessages"
 
     nonisolated private static var defaults: UserDefaults? { UserDefaults(suiteName: AppGroup.identifier) }
 
-    /// Records the conversations the app counts as unread.
-    nonisolated public static func store(_ roomIds: Set<String>) {
-        defaults?.set(roomIds.sorted(), forKey: key)
+    /// Records the unread messages the app counts, by room ID.
+    nonisolated public static func store(_ counts: [String: UInt]) {
+        defaults?.set(counts.filter { $0.value > 0 }.mapValues { Int($0) }, forKey: key)
     }
 
-    /// Adds the conversation a new message arrived in, and returns the
-    /// badge to show.
+    /// Adds a new message in a conversation, and returns the badge to show.
     ///
-    /// `serverUnread`, the homeserver's count of unread conversations, caps
-    /// the badge: when it is lower, some were read on another device since
-    /// the app last counted.
+    /// `serverUnread` is the homeserver's count of unread conversations:
+    /// at 1, this conversation is the only one unread, and the others were
+    /// read on another device since the app last counted.
     nonisolated public static func adding(_ roomId: String, serverUnread: Int?) -> Int {
-        var rooms = Set(defaults?.stringArray(forKey: key) ?? [])
-        rooms.insert(roomId)
-        // This conversation is the only one unread: the others were read
-        // elsewhere.
-        if serverUnread == 1 { rooms = [roomId] }
-        store(rooms)
-        return min(rooms.count, max(serverUnread ?? rooms.count, 1))
+        var counts = (defaults?.dictionary(forKey: key) as? [String: Int]) ?? [:]
+        if serverUnread == 1 { counts = counts.filter { $0.key == roomId } }
+        counts[roomId, default: 0] += 1
+        defaults?.set(counts, forKey: key)
+        return counts.values.reduce(0, +)
     }
 }

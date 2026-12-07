@@ -102,7 +102,7 @@ struct PlicApp: App {
                     if phase == .background { appLock.lockIfEnabled() }
                     // A push may have set the badge meanwhile: the app's
                     // count is the one that holds.
-                    showBadge(unreadRoomIds)
+                    showBadge(unreadCounts)
                 }
                 // Once both the account and Apple's device token are known,
                 // the homeserver learns where to send notifications.
@@ -115,8 +115,8 @@ struct PlicApp: App {
                         deviceName: UIDevice.current.name
                     )
                 }
-                .onChange(of: unreadRoomIds, initial: true) { _, roomIds in
-                    showBadge(roomIds)
+                .onChange(of: unreadCounts, initial: true) { _, counts in
+                    showBadge(counts)
                 }
                 // Joining a call, or opening its room, answers the ring.
                 .onChange(of: callManager.hasActiveCall) { _, active in
@@ -163,11 +163,12 @@ struct PlicApp: App {
         return PusherRequest(userId: userId, deviceToken: deviceToken)
     }
 
-    /// The conversations the icon badge counts: those the room list shows
-    /// with unread messages that their notification mode lets through.
-    private var unreadRoomIds: Set<String> {
-        Set(matrixService.rooms.lazy.filter { room in
-            guard room.successorRoomId == nil else { return false }
+    /// The messages the icon badge counts, by conversation: the unread
+    /// messages the room list shows that their notification mode lets
+    /// through. Reactions and edits are not messages, and are not counted.
+    private var unreadCounts: [String: UInt] {
+        var counts: [String: UInt] = [:]
+        for room in matrixService.rooms where room.successorRoomId == nil {
             let mode: DefaultNotificationMode = switch room.notificationMode {
             case .mute: .mute
             case .mentionsAndKeywordsOnly: .mentionsAndKeywordsOnly
@@ -177,19 +178,21 @@ struct PlicApp: App {
                     ? matrixService.defaultDirectNotificationMode
                     : matrixService.defaultGroupNotificationMode
             }
-            return switch mode {
-            case .mute: false
-            case .mentionsAndKeywordsOnly: room.highlightCount > 0
-            case .allMessages: room.notificationCount > 0
+            let count: UInt = switch mode {
+            case .mute: 0
+            case .mentionsAndKeywordsOnly: room.highlightCount
+            case .allMessages: room.notificationCount
             }
-        }.map(\.id))
+            if count > 0 { counts[room.id] = count }
+        }
+        return counts
     }
 
-    /// Shows the number of unread conversations on the icon, and leaves
-    /// them where the notification service extension counts from.
-    private func showBadge(_ roomIds: Set<String>) {
-        UnreadBadge.store(roomIds)
-        UNUserNotificationCenter.current().setBadgeCount(roomIds.count)
+    /// Shows the number of unread messages on the icon, and leaves them
+    /// where the notification service extension counts from.
+    private func showBadge(_ counts: [String: UInt]) {
+        UnreadBadge.store(counts)
+        UNUserNotificationCenter.current().setBadgeCount(Int(counts.values.reduce(0, +)))
     }
 
     /// Stages what the share extension handed over in its conversation, and
