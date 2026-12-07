@@ -41,15 +41,17 @@ test("nothing but the IDs and the count reaches Apple", () => {
   });
   assert.equal(priority, 10);
   assert.deepEqual(payload, {
-    aps: { alert: { title: "Plic", body: "New message" }, sound: "default", "mutable-content": 1, badge: 3 },
+    aps: { alert: { title: "Plic", body: "New message" }, sound: "default", "mutable-content": 1 },
     room_id: "!room:example.org", event_id: "$event", unread_count: 3,
   });
   assert.ok(!JSON.stringify(payload).includes("Mallory"));
   assert.ok(!JSON.stringify(payload).includes("launch codes"));
 });
 
-test("a count update sets the badge alone", () => {
+test("a count update clears the badge, and is otherwise not sent", () => {
   assert.deepEqual(apnsRequest({ counts: { unread: 0 } }), { priority: 5, payload: { aps: { badge: 0 } } });
+  assert.equal(apnsRequest({ counts: { unread: 1 } }), null);
+  assert.equal(apnsRequest({}), null);
 });
 
 test("devices route to their environment, signed with its key, and gone or foreign ones are rejected", async () => {
@@ -75,8 +77,11 @@ test("devices route to their environment, signed with its key, and gone or forei
       { app_id: "im.plic.ios", pushkey: "not a token" },
     ],
   }, env, send);
-  assert.deepEqual(sent.map((r) => r.host), ["https://api.push.apple.com", "https://api.sandbox.push.apple.com"]);
-  assert.deepEqual(sent.map((r) => decode(r.token.split(".")[0]).kid), ["PRODUCTION", "SANDBOX"]);
+  // Sent concurrently: in either order.
+  assert.deepEqual(
+    sent.map((r) => [r.host, decode(r.token.split(".")[0]).kid]).sort(),
+    [["https://api.push.apple.com", "PRODUCTION"], ["https://api.sandbox.push.apple.com", "SANDBOX"]],
+  );
   assert.deepEqual(rejected.sort(), ["b".repeat(64), "c".repeat(64), "not a token"].sort());
 });
 

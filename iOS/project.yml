@@ -209,6 +209,7 @@ targets:
       - path: ../RelayKit/Core/StoredSession.swift
       - path: ../RelayKit/Services/KeychainService.swift
       - path: ../Relay/Models/NotificationPreview.swift
+      - path: ../RelayKit/Core/UnreadBadge.swift
     dependencies:
       - package: MatrixRustSDK
     entitlements:

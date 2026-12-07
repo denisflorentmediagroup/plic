@@ -20,7 +20,8 @@ import UserNotifications
 ///
 /// The push carries only a room and an event ID. This opens the app's
 /// stores, fetches the event and decrypts it, then shows who wrote what, as
-/// far as the user's preview setting allows. When anything stands in the
+/// far as the user's preview setting allows. An event the user's push rules
+/// keep quiet, once decrypted, shows nothing. When anything stands in the
 /// way — the device locked, the network gone, time running out — the
 /// generic banner goes out as it came: a message is never lost to an error.
 final class NotificationService: UNNotificationServiceExtension, @unchecked Sendable {
@@ -28,6 +29,9 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
     private struct Pending: @unchecked Sendable {
         let content: UNMutableNotificationContent
         let deliver: (UNNotificationContent) -> Void
+        let roomId: String
+        /// The homeserver's count of unread conversations.
+        let serverUnread: Int?
     }
 
     private let pending = Mutex<Pending?>(nil)
@@ -53,22 +57,33 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
         content.categoryIdentifier = "ROOM_MESSAGE"
         content.userInfo["roomId"] = roomId
 
-        // With previews off, the banner shows nothing of the message, so the
-        // session is not even opened.
-        guard NotificationMessage.preview != .nothing else {
-            contentHandler(content)
-            return
+        pending.withLock {
+            $0 = Pending(
+                content: content,
+                deliver: contentHandler,
+                roomId: roomId,
+                serverUnread: userInfo["unread_count"] as? Int
+            )
         }
-        pending.withLock { $0 = Pending(content: content, deliver: contentHandler) }
 
         let task = Task {
-            if let message = await NotificationMessage.fetch(roomId: roomId, eventId: eventId) {
+            switch await NotificationMessage.fetch(roomId: roomId, eventId: eventId) {
+            case .filteredOut:
+                // Nothing to tell: no banner, no sound, the badge as it was.
+                finish(with: UNNotificationContent())
+                return
+            case .unavailable:
+                break
+            case .message(let message):
+                // With previews off, the banner shows nothing of the message.
+                guard NotificationMessage.preview != .nothing else { break }
                 if let call = message.call, call.rings, !call.hasExpired,
                    await handOverToCallKit(message, call: call, roomId: roomId, eventId: eventId) {
                     // The phone's call screen rings instead of a banner.
                     finish(with: UNNotificationContent())
                     return
                 }
+                countInBadge()
                 let content = pending.withLock { pending -> UNMutableNotificationContent? in
                     guard let content = pending?.content else { return nil }
                     message.apply(to: content)
@@ -79,6 +94,7 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
                     return
                 }
             }
+            countInBadge()
             finish()
         }
         work.withLock { $0 = task }
@@ -86,7 +102,18 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
 
     override func serviceExtensionTimeWillExpire() {
         work.withLock { $0?.cancel() }
+        countInBadge()
         finish()
+    }
+
+    /// Counts the banner's conversation in the icon badge, once.
+    private func countInBadge() {
+        pending.withLock { pending in
+            guard let pending, pending.content.badge == nil else { return }
+            pending.content.badge = NSNumber(
+                value: UnreadBadge.adding(pending.roomId, serverUnread: pending.serverUnread)
+            )
+        }
     }
 
     /// Hands the banner over, once: either when the message is ready or when

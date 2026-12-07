@@ -100,6 +100,9 @@ struct PlicApp: App {
                         Task { await appLock.returnedToForeground() }
                     }
                     if phase == .background { appLock.lockIfEnabled() }
+                    // A push may have set the badge meanwhile: the app's
+                    // count is the one that holds.
+                    showBadge(unreadRoomIds)
                 }
                 // Once both the account and Apple's device token are known,
                 // the homeserver learns where to send notifications.
@@ -112,8 +115,8 @@ struct PlicApp: App {
                         deviceName: UIDevice.current.name
                     )
                 }
-                .onChange(of: badgeCount, initial: true) { _, count in
-                    UNUserNotificationCenter.current().setBadgeCount(Int(count))
+                .onChange(of: unreadRoomIds, initial: true) { _, roomIds in
+                    showBadge(roomIds)
                 }
                 // Joining a call, or opening its room, answers the ring.
                 .onChange(of: callManager.hasActiveCall) { _, active in
@@ -160,10 +163,11 @@ struct PlicApp: App {
         return PusherRequest(userId: userId, deviceToken: deviceToken)
     }
 
-    /// The icon badge: every room's unread count that its notification mode
-    /// lets through, as the Mac counts its Dock badge.
-    private var badgeCount: UInt {
-        matrixService.rooms.reduce(0 as UInt) { total, room in
+    /// The conversations the icon badge counts: those the room list shows
+    /// with unread messages that their notification mode lets through.
+    private var unreadRoomIds: Set<String> {
+        Set(matrixService.rooms.lazy.filter { room in
+            guard room.successorRoomId == nil else { return false }
             let mode: DefaultNotificationMode = switch room.notificationMode {
             case .mute: .mute
             case .mentionsAndKeywordsOnly: .mentionsAndKeywordsOnly
@@ -174,11 +178,18 @@ struct PlicApp: App {
                     : matrixService.defaultGroupNotificationMode
             }
             return switch mode {
-            case .mute: total
-            case .mentionsAndKeywordsOnly: total + room.highlightCount
-            case .allMessages: total + room.notificationCount
+            case .mute: false
+            case .mentionsAndKeywordsOnly: room.highlightCount > 0
+            case .allMessages: room.notificationCount > 0
             }
-        }
+        }.map(\.id))
+    }
+
+    /// Shows the number of unread conversations on the icon, and leaves
+    /// them where the notification service extension counts from.
+    private func showBadge(_ roomIds: Set<String>) {
+        UnreadBadge.store(roomIds)
+        UNUserNotificationCenter.current().setBadgeCount(roomIds.count)
     }
 
     /// Stages what the share extension handed over in its conversation, and

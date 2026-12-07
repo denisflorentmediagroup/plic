@@ -49,13 +49,15 @@ function json(body, status = 200) {
 
 /**
  * The notification Apple delivers: generic text for the app to replace once
- * it has decrypted the message, or, when the homeserver only reports a new
- * unread count, the badge alone.
+ * it has decrypted the message. The badge is the app's to set: the
+ * homeserver counts what it cannot read, reactions and edits in encrypted
+ * rooms among them, as unread. A count update is passed on only when it
+ * clears the badge, and is otherwise null: nothing to send.
  */
 export function apnsRequest(notification) {
   const unread = Number.isInteger(notification.counts?.unread) ? notification.counts.unread : undefined;
   if (!notification.event_id) {
-    return { priority: 5, payload: { aps: { badge: unread ?? 0 } } };
+    return unread === 0 ? { priority: 5, payload: { aps: { badge: 0 } } } : null;
   }
   return {
     priority: 10,
@@ -64,7 +66,6 @@ export function apnsRequest(notification) {
         alert: { title: "Plic", body: "New message" },
         sound: "default",
         "mutable-content": 1,
-        ...(unread === undefined ? {} : { badge: unread }),
       },
       room_id: notification.room_id,
       event_id: notification.event_id,
@@ -82,6 +83,7 @@ export async function notify(notification, env, send = sendToAPNs) {
   const devices = notification.devices.slice(0, MAX_DEVICES);
   const request = apnsRequest(notification);
   const rejected = [];
+  if (!request) return rejected;
   await Promise.all(devices.map(async (device) => {
     const environment = ENVIRONMENTS[device?.app_id];
     const pushkey = device?.pushkey;

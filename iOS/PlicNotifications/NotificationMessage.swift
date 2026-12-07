@@ -92,18 +92,30 @@ struct NotificationMessage: Sendable {
         content.interruptionLevel = .timeSensitive
     }
 
-    /// Opens the app's session and fetches the event, or nil when it cannot.
+    /// What fetching the event found.
+    enum Fetched: Sendable {
+        case message(NotificationMessage)
+        /// The user's push rules, applied to the decrypted event, keep it
+        /// quiet: a reaction, an edit, what the homeserver could not read.
+        /// Or the event was deleted before it arrived.
+        case filteredOut
+        /// Out of reach: the device locked, the network gone, the event
+        /// not found.
+        case unavailable
+    }
+
+    /// Opens the app's session and fetches the event.
     ///
     /// Nothing here may create or change what the app owns: the store key is
     /// only read, never minted, and a session the server refreshes is saved
     /// back where the app looks for it.
-    static func fetch(roomId: String, eventId: String) async -> NotificationMessage? {
+    static func fetch(roomId: String, eventId: String) async -> Fetched {
         // Both are out of reach while the device is locked.
         guard case .found(let sessionData) = KeychainService.lookUpSession(),
               let stored = try? JSONDecoder().decode(StoredSession.self, from: sessionData),
               case .found(let key) = KeychainService.lookUpStoreKey() else {
             Logger(subsystem: "im.plic", category: "NotificationService").info("Session or store key out of reach")
-            return nil
+            return .unavailable
         }
 
         do {
@@ -123,8 +135,11 @@ struct NotificationMessage: Sendable {
             try await client.restoreSession(session: stored.session)
 
             let notifications = try await client.notificationClient(processSetup: .multipleProcesses)
-            guard case .event(let item) = try await notifications.getNotification(roomId: roomId, eventId: eventId) else {
-                return nil
+            let item: NotificationItem
+            switch try await notifications.getNotification(roomId: roomId, eventId: eventId) {
+            case .event(let found): item = found
+            case .eventFilteredOut, .eventRedacted: return .filteredOut
+            case .eventNotFound: return .unavailable
             }
             var message = NotificationMessage(item)
             message.ownUserId = stored.userId
@@ -151,11 +166,11 @@ struct NotificationMessage: Sendable {
                 message.senderImage = await thumbnail(message.senderAvatarUrl, client: client)
                 message.roomImage = await thumbnail(message.roomAvatarUrl, client: client)
             }
-            return message
+            return .message(message)
         } catch {
             Logger(subsystem: "im.plic", category: "NotificationService")
                 .error("Could not fetch the event: \(error.localizedDescription, privacy: .public)")
-            return nil
+            return .unavailable
         }
     }
 
