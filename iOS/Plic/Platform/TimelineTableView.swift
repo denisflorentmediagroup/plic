@@ -198,7 +198,13 @@ final class TimelineTableViewController: UIViewController, UITableViewDelegate {
         }
         .margins(.all, 0)
         .minSize(height: 0)
-        cell.contentView.transform = Self.upsideDown
+        // While its menu is open, the content view stands upright in the
+        // menu's preview, and goes back to the cell, turned as it was, once
+        // the menu has closed. A reaction picked there reconfigures the row
+        // before that: turned then, it would show upside down meanwhile.
+        if cell.contentView.superview === cell {
+            cell.contentView.transform = Self.upsideDown
+        }
     }
 
     // MARK: - Scrolling
