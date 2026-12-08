@@ -59,6 +59,14 @@ struct ComposeBar: View {
                 } else if recorder.isRecording {
                     recordingStrip
                 } else {
+                    #if os(iOS)
+                    // Attachments on the left, so the send button on the
+                    // right has room to be the largest thing in the bar.
+                    ComposeAttachButton(compose: compose)
+                        // On the same axis as the senders' avatars above,
+                        // which are narrower and start at the same margin.
+                        .padding(.leading, -6)
+                    #endif
                     composeContent
                     actionButtons
                 }
@@ -400,7 +408,9 @@ private struct ComposeBarContent: View {
     }
 }
 
-/// The attach and emoji buttons on the right side of the compose bar.
+/// The buttons on the right side of the compose bar: on the Mac attach,
+/// record and emoji; on iOS the send button, or the microphone while there
+/// is nothing to send.
 private struct ComposeBarActions: View {
     @Bindable var compose: ComposeViewModel
 
@@ -411,13 +421,23 @@ private struct ComposeBarActions: View {
     /// Called when the user presses the microphone button.
     var onStartRecording: () -> Void
 
-    @Environment(\.recentEmojiStore) private var recentEmojiStore
+    #if os(iOS)
+    /// Larger than the bar, so the button a thumb reaches for most is the
+    /// easiest one to hit. Both states take the same room, so the bar keeps
+    /// its height as the first letter is typed.
+    private static let sendSize: CGFloat = 56
+    #endif
 
     private var recordButton: some View {
         Button(action: onStartRecording) {
             Image(systemName: "mic.fill")
+                #if os(iOS)
+                .font(.system(size: 22, weight: .regular))
+                .frame(width: Self.sendSize, height: Self.sendSize)
+                #else
                 .font(.system(size: 15, weight: .regular))
                 .frame(width: 36, height: 36)
+                #endif
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -425,6 +445,39 @@ private struct ComposeBarActions: View {
         .help("Record a voice message")
         .accessibilityLabel("Record a voice message")
     }
+
+    var body: some View {
+        #if os(iOS)
+        Group {
+            if compose.hasContent {
+                // In the microphone's place while there is something to send, as in Messages.
+                Button(action: onSend) {
+                    Label("Send", systemImage: "arrow.up")
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: Self.sendSize, height: Self.sendSize)
+                        .background(Color.accentColor, in: .circle)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+            } else {
+                recordButton
+            }
+        }
+        // Centred on a one-line field, standing out of the bar above and below.
+        .alignmentGuide(.bottom) { $0[.bottom] - 8 }
+        #else
+        ComposeAttachButton(compose: compose)
+        recordButton
+        ComposeEmojiButton(compose: compose)
+        #endif
+    }
+}
+
+/// Opens the menu of what can go into a message: photos, files, a poll.
+private struct ComposeAttachButton: View {
+    @Bindable var compose: ComposeViewModel
 
     @ViewBuilder
     private var attachMenuItems: some View {
@@ -437,10 +490,18 @@ private struct ComposeBarActions: View {
     }
 
     private var attachLabel: some View {
+        #if os(iOS)
+        // As tall as a one-line field beside it.
+        Image(systemName: "plus")
+            .font(.system(size: 18, weight: .medium))
+            .frame(width: 40, height: 40)
+            .contentShape(Circle())
+        #else
         Image(systemName: "paperclip")
             .font(.system(size: 15, weight: .regular))
             .frame(width: 36, height: 36)
             .contentShape(Circle())
+        #endif
     }
 
     var body: some View {
@@ -474,27 +535,17 @@ private struct ComposeBarActions: View {
         .accessibilityLabel("Attach")
         .help("Attach a file; hold for a poll")
         .glassEffect(in: .circle)
+    }
+}
 
-        #if os(iOS)
-        if compose.hasContent {
-            // In the microphone's place while there is something to send, as in Messages.
-            Button(action: onSend) {
-                Label("Send", systemImage: "arrow.up")
-                    .labelStyle(.iconOnly)
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(Color.accentColor, in: .circle)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-        } else {
-            recordButton
-        }
-        #else
-        recordButton
-        #endif
+/// Opens the emoji picker, which inserts at the caret. On iOS the keyboard
+/// has its own.
+private struct ComposeEmojiButton: View {
+    @Bindable var compose: ComposeViewModel
 
+    @Environment(\.recentEmojiStore) private var recentEmojiStore
+
+    var body: some View {
         Button {
             compose.isShowingEmojiPicker = true
         } label: {
